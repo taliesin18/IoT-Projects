@@ -1,0 +1,28 @@
+{
+  "id": "finops",
+  "title": "FinOps",
+  "tier": "professional",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "finops-tagging",
+      "title": "Tagging"
+    },
+    {
+      "id": "finops-rightsizing",
+      "title": "Rightsizing"
+    },
+    {
+      "id": "finops-spot-instances",
+      "title": "Spot instances"
+    },
+    {
+      "id": "finops-kubernetes-cost-with-opencost",
+      "title": "Kubernetes cost with OpenCost"
+    },
+    {
+      "id": "finops-unit-economics",
+      "title": "Unit economics"
+    }
+  ]
+}

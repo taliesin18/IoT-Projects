@@ -1,0 +1,28 @@
+{
+  "id": "platform",
+  "title": "Platform engineering",
+  "tier": "professional",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "platform-internal-developer-platforms-and-backsta",
+      "title": "Internal developer platforms and Backstage"
+    },
+    {
+      "id": "platform-golden-paths",
+      "title": "Golden paths"
+    },
+    {
+      "id": "platform-platform-as-product",
+      "title": "Platform as product"
+    },
+    {
+      "id": "platform-team-topologies",
+      "title": "Team Topologies"
+    },
+    {
+      "id": "platform-dora-and-space-metrics",
+      "title": "DORA and SPACE metrics"
+    }
+  ]
+}

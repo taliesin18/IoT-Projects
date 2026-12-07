@@ -1,0 +1,24 @@
+{
+  "id": "iac",
+  "title": "IaC",
+  "tier": "core",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "iac-terraform-and-opentofu-state-modules-imp",
+      "title": "Terraform and OpenTofu: state, modules, import, drift, testing"
+    },
+    {
+      "id": "iac-ansible-idempotency-and-roles",
+      "title": "Ansible idempotency and roles"
+    },
+    {
+      "id": "iac-packer-and-immutable-infrastructure",
+      "title": "Packer and immutable infrastructure"
+    },
+    {
+      "id": "iac-policy-checks-checkov-and-opa",
+      "title": "Policy checks: Checkov and OPA"
+    }
+  ]
+}
