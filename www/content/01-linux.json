@@ -1,0 +1,141 @@
+{
+  "id": "linux",
+  "title": "Linux internals",
+  "tier": "foundations",
+  "subtopics": [
+    {
+      "id": "linux-boot-systemd",
+      "title": "Boot and systemd",
+      "lesson": {
+        "body": "At power-on, the firmware does basic hardware setup and hands control to a boot loader on persistent storage. The boot loader loads the kernel and an initrd/initramfs image into memory and starts the kernel. The kernel unpacks the initramfs, whose job is to find and mount the real root file system and then switch to it. After the switch, the host's system manager takes over as PID 1. On a systemd machine that is systemd, which probes the remaining hardware, mounts the required file systems and starts the configured services. The process is highly parallelized, so the order in which targets are reached is not fixed.\n\nsystemd manages units: plain-text, ini-style files whose suffix gives the type, such as .service, .socket, .mount, .timer and .target. A target groups units and works as a synchronization point. At boot systemd activates default.target, usually an alias for multi-user.target (text mode) or graphical.target (which pulls in multi-user.target). Unit files in /etc/systemd/system override files of the same name in /usr/lib/systemd/system, and drop-in .conf files in a name.service.d/ directory are merged on top.\n\nDay to day you use systemctl. status shows runtime state plus recent log lines. start and stop act on the running system only. enable creates the symlinks from the unit's [Install] section so it starts at boot, but does not start it now (add --now to do both). After editing unit files on disk, run daemon-reload. For logs, journalctl -u NAME shows one unit, -f follows, -b limits output to the current boot and -b -1 to the previous one.",
+        "keyPoints": [
+          "Boot chain: firmware, boot loader, kernel plus initramfs, then systemd as PID 1 on the real root file system.",
+          "default.target is usually an alias for multi-user.target or graphical.target; the kernel option systemd.unit= can override it for one boot.",
+          "Units are typed by suffix (.service, .timer, .mount, .target); /etc/systemd/system overrides /usr/lib/systemd/system, and drop-ins in name.service.d/ merge on top.",
+          "start and stop affect now; enable affects boot (via [Install] symlinks) and does not start the unit; enable --now does both.",
+          "After editing unit files on disk, run systemctl daemon-reload; reload only asks the service to re-read its own config.",
+          "journalctl -u NAME for one unit, -f to follow, -b for the current boot, -b -1 for the previous boot, -p to filter by priority."
+        ]
+      },
+      "sources": [
+        {
+          "title": "bootup(7) - System bootup process",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/bootup.html"
+        },
+        {
+          "title": "systemd(1) - System and service manager",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.html"
+        },
+        {
+          "title": "systemd.special(7) - Special systemd units",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html"
+        },
+        {
+          "title": "systemd.unit(5) - Unit configuration",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html"
+        },
+        {
+          "title": "systemctl(1) - Control the systemd system and service manager",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+        },
+        {
+          "title": "journalctl(1) - Print log entries from the systemd journal",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+        },
+        {
+          "title": "journald.conf(5) - Journal service configuration files",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "linux-bs-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does `systemctl enable myapp.service` do?",
+          "options": [
+            "It starts the unit immediately and also makes it start at every boot",
+            "It reloads systemd's unit files from disk and rebuilds the dependency tree",
+            "It adds boot-time symlinks but does not start the unit now"
+          ],
+          "answer": 2,
+          "explanation": "enable creates symlinks based on the unit's [Install] section so the unit is hooked into boot, and the manual states that it does not also start the unit. To enable and start in one step, use enable --now. Re-reading unit files is the job of daemon-reload.",
+          "source": {
+            "title": "systemctl(1) - Control the systemd system and service manager",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+          }
+        },
+        {
+          "id": "linux-bs-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You edited /etc/systemd/system/myapp.service on disk. Which command makes systemd re-read the changed unit files?",
+          "options": [
+            "systemctl daemon-reload",
+            "systemctl reload myapp.service",
+            "systemctl set-default multi-user.target",
+            "systemctl is-active myapp.service"
+          ],
+          "answer": 0,
+          "explanation": "daemon-reload reruns generators, reloads all unit files and rebuilds the dependency tree, and must be run manually after unit files change on disk. reload only asks the service to reload its own configuration, not systemd's unit file.",
+          "source": {
+            "title": "systemctl(1) - Control the systemd system and service manager",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+          }
+        },
+        {
+          "id": "linux-bs-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Unit A.service has `Wants=B.service` and no After= or Before= lines. You start A. What is the start order?",
+          "options": [
+            "B always starts first, because Wants= implies ordering",
+            "No order is guaranteed; both start in parallel",
+            "A waits until B is active, because Wants= is a hard dependency",
+            "A starts first, then B is started afterwards"
+          ],
+          "answer": 1,
+          "explanation": "Requirement dependencies (Wants=, Requires=) and ordering (After=, Before=) are separate and orthogonal. Requirement dependencies do not influence start order, and without an ordering setting units start simultaneously. Pairing Wants= with After= is the common pattern when order matters.",
+          "source": {
+            "title": "systemd.unit(5) - Unit configuration",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html"
+          }
+        },
+        {
+          "id": "linux-bs-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A host will not boot normally. You want a shell with all file systems mounted but only the base system running. Which target do you boot with systemd.unit= on the kernel command line?",
+          "options": [
+            "emergency.target",
+            "multi-user.target",
+            "graphical.target",
+            "rescue.target"
+          ],
+          "answer": 3,
+          "explanation": "rescue.target pulls in the base system including system mounts and starts a rescue shell. emergency.target is more minimal: it starts a shell on the main console and pulls in no other services or mounts. The systemd.unit= kernel option overrides the unit activated at boot, which otherwise defaults to default.target.",
+          "source": {
+            "title": "systemd.special(7) - Special systemd units",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html"
+          }
+        },
+        {
+          "id": "linux-bs-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "myapp.service failed during the last boot. The server has since been rebooted again, and you now want to find out why it failed and make sure it comes up automatically from now on. Walk through what you would run and what you would check.",
+          "modelAnswer": "Start with systemctl status myapp.service to see current state and the most recent log lines, and systemctl is-enabled myapp.service to see whether it is hooked into boot at all. For the history, use journalctl -u myapp.service -b -1 to read that unit's messages from the previous boot (this only works if the journal still holds earlier boots; journalctl --list-boots shows which are available), and add -p err to narrow to errors or -e to jump to the end. The -u output also includes systemd's own messages about the unit, so start-up and exit-status lines show up alongside the application output. If the cause is a unit file problem or an ordering problem (for example it needs another unit but only has Wants= and no After=), fix it with a drop-in under /etc/systemd/system/myapp.service.d/ rather than editing the packaged file, then run systemctl daemon-reload. Finally systemctl enable --now myapp.service to start it now and at every boot, and confirm with systemctl status and a test reboot.",
+          "explanation": "journalctl -u shows a unit's messages plus systemd's messages about it, and -b with an offset selects earlier boots (-1 is the boot before last). systemctl status shows state with recent log lines. Whether earlier boots are available depends on whether the journal was kept across reboots; journalctl --list-boots shows which boots are present. Drop-ins, daemon-reload, and enable --now are covered in systemd.unit and systemctl.",
+          "source": {
+            "title": "journalctl(1) - Print log entries from the systemd journal",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}
