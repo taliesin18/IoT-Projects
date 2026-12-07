@@ -5,7 +5,8 @@ import {
 } from "./lib/progress.js";
 import { review, dueIds, nextId } from "./lib/srs.js";
 import { dailyIndex } from "./lib/daily.js";
-import { setNote, markMissed, notebookEntries } from "./lib/notebook.js";
+import { setNote, markMissed, notebookEntries, toMarkdown, makeBackup, parseBackup } from "./lib/notebook.js";
+import { shareText } from "./lib/share.js";
 import { loadContent, allQuestionIds, DRAFT_NOTE } from "./lib/content.js";
 
 const TIERS = [["foundations", "Foundations"], ["core", "Core"], ["advanced", "Advanced"], ["professional", "Professional"]];
@@ -165,6 +166,17 @@ function questionCard({ q, subtopic }, { answered = null, xp, onResolve = () => 
   card.append(detail);
   if (answered) settle(answered.correct);
   return card;
+}
+
+// ---------- export ----------
+async function send(fileName, text, status) {
+  status.textContent = "";
+  try {
+    status.textContent = (await shareText(fileName, text)) === "shared" ? "Opened the share sheet." : "Copied to the clipboard.";
+  } catch (e) {
+    const msg = e?.message ?? String(e);
+    status.textContent = /cancel/i.test(msg) ? "" : `Could not export: ${msg}`;
+  }
 }
 
 // ---------- views ----------
@@ -363,13 +375,58 @@ function viewNotebook() {
             " · ", ext(e.question.source.url, "Source")) : null])))));
   }
 
+  const status = h("p", { class: "small muted", "aria-live": "polite" });
+  const exportBtn = h("button", { type: "button", class: "btn ghost", onclick: () => {
+    const d = day();
+    send(`devops-notebook-${d}.md`, toMarkdown(notebookEntries(state, content.topics), d), status);
+  } }, "Export as Markdown");
+  exportBtn.disabled = Object.keys(state.notes).length + Object.keys(state.missed).length === 0;
+
   draw();
-  return [h("div", {}, h("h1", { tabindex: -1 }, "Notebook"), h("p", { class: "lede" }, "Your notes and the questions you missed, newest first.")), search, list];
+  return [h("div", {}, h("h1", { tabindex: -1 }, "Notebook"), h("p", { class: "lede" }, "Your notes and the questions you missed, newest first.")),
+    search, h("div", { class: "row" }, exportBtn, status), list];
+}
+
+function backupCard() {
+  const status = h("p", { class: "small", "aria-live": "polite" });
+  const confirmBox = h("div", { class: "stack" });
+  const file = h("input", { type: "file", accept: ".json,application/json", hidden: true, "aria-label": "Backup file", onchange: async () => {
+    const f = file.files[0];
+    file.value = "";
+    confirmBox.replaceChildren();
+    status.textContent = "";
+    if (!f) return;
+    if (f.size > 5_000_000) { status.textContent = "That file is too large to be a backup."; return; }
+    let text;
+    try { text = await f.text(); } catch { status.textContent = "Could not read that file."; return; }
+    const r = parseBackup(text);
+    if (!r.ok) { status.textContent = r.error; return; }
+    const notes = Object.keys(r.state.notes).length;
+    confirmBox.append(
+      h("p", {}, `This backup has ${r.state.xp} XP, a streak of ${r.state.streak} and ${notes} note${notes === 1 ? "" : "s"}. Replace your current progress (${state.xp} XP)?`),
+      h("div", { class: "row" },
+        h("button", { type: "button", class: "btn", onclick: () => {
+          flushNote();
+          commit(r.state);
+          practiceCurrent = null;
+          confirmBox.replaceChildren();
+          status.textContent = "Progress restored.";
+        } }, "Replace progress"),
+        h("button", { type: "button", class: "btn ghost", onclick: () => confirmBox.replaceChildren() }, "Cancel")));
+  } });
+  return h("div", { class: "card" },
+    h("h2", {}, "Backup and restore"),
+    h("p", { class: "muted" }, "Progress and notes live only on this device. Save a backup file before you clear app data or change phones."),
+    h("div", { class: "row" },
+      h("button", { type: "button", class: "btn ghost", onclick: () => send(`devops-backup-${day()}.json`, makeBackup(state), status) }, "Back up progress"),
+      h("button", { type: "button", class: "btn ghost", onclick: () => file.click() }, "Restore from file"),
+      file),
+    confirmBox, status);
 }
 
 function viewLibrary() {
   const nodes = [h("div", {}, h("h1", { tabindex: -1 }, "Library"), h("p", { class: "lede" }, "Free books, whitepapers and labs. Links open outside the app."))];
-  if (!library) return [...nodes, emptyCard("Library not loaded", "The library file could not be read.")];
+  if (!library) return [...nodes, emptyCard("Library not loaded", "The library file could not be read."), backupCard()];
   const list = h("div", { class: "res" });
   const search = h("input", { class: "search", type: "search", placeholder: "Search: sre, kubernetes, security", "aria-label": "Search library", oninput: draw });
   function draw() {
@@ -381,7 +438,8 @@ function viewLibrary() {
   }
   draw();
   nodes.push(search, list, h("h2", {}, "What is trending"),
-    h("div", { class: "grid2" }, library.trends.map((t) => h("div", { class: "card" }, h("h2", {}, t.title), h("p", { class: "muted" }, t.text)))));
+    h("div", { class: "grid2" }, library.trends.map((t) => h("div", { class: "card" }, h("h2", {}, t.title), h("p", { class: "muted" }, t.text)))),
+    backupCard());
   return nodes;
 }
 
