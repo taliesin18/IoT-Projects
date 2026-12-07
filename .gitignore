@@ -5,3 +5,10 @@ android/build/
 .superpowers/
 *.apk
 !releases/*.apk
+
+# Impeccable tool install and local state (reinstall with: npx impeccable install)
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.claude/settings.local.json
+.impeccable/config.local.json
+.impeccable/hook.cache.json

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { daysBetween, addDays, localDay } from "../www/lib/dates.js";
 import {
-  defaultState, loadState, serializeState, recordActivity, addXp, levelFor, STORAGE_KEY,
+  defaultState, loadState, serializeState, recordActivity, addXp, levelFor, currentStreak, STORAGE_KEY,
 } from "../www/lib/progress.js";
 
 test("storage key is stable", () => {
@@ -100,4 +100,19 @@ test("loadState drops a lastDay that is not a date, so the streak can recover", 
   const s = loadState('{"xp":10,"streak":3,"lastDay":"garbage"}');
   assert.equal(s.lastDay, null);
   assert.equal(recordActivity(s, "2026-12-07").streak, 1);
+});
+
+test("currentStreak shows the streak while it is alive (today or yesterday)", () => {
+  const s = { ...defaultState(), streak: 5, lastDay: "2026-12-06" };
+  assert.equal(currentStreak(s, "2026-12-06"), 5);
+  assert.equal(currentStreak(s, "2026-12-07"), 5);
+});
+
+test("currentStreak is 0 once a day was skipped, and for a new user", () => {
+  assert.equal(currentStreak({ ...defaultState(), streak: 5, lastDay: "2026-12-04" }, "2026-12-07"), 0);
+  assert.equal(currentStreak(defaultState(), "2026-12-07"), 0);
+});
+
+test("currentStreak holds when the clock moved backwards", () => {
+  assert.equal(currentStreak({ ...defaultState(), streak: 5, lastDay: "2026-12-10" }, "2026-12-07"), 5);
 });

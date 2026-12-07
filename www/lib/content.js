@@ -4,7 +4,9 @@ const isTopic = (t) =>
   Array.isArray(t.subtopics) &&
   t.subtopics.every((s) => s && typeof s.id === "string" && Array.isArray(s.questions));
 
-const why = (e) => e?.message ?? String(e);
+export const DRAFT_NOTE = "draft, not shown yet";
+
+const why =(e) => e?.message ?? String(e);
 
 export async function loadContent(fetchJson) {
   const content = { topics: [], drafts: [], questions: new Map(), errors: [] };
@@ -29,7 +31,7 @@ export async function loadContent(fetchJson) {
     }
     if (topic?.status === "draft") {
       content.drafts.push(topic);
-      content.errors.push(`${file}: draft, not shown yet`);
+      content.errors.push(`${file}: ${DRAFT_NOTE}`);
     } else if (!isTopic(topic)) {
       content.errors.push(`${file}: malformed topic, skipped`);
     } else {

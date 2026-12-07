@@ -45,7 +45,13 @@ export function recordActivity(state, today) {
   return state; // same day, or the device clock moved backwards
 }
 
-export const addXp = (state, n) => ({ ...state, xp: state.xp + n });
+// The streak to show: it lapses after a skipped day even though the saved number only changes on the next activity.
+export function currentStreak(state, today) {
+  if (state.lastDay === null) return 0;
+  return daysBetween(state.lastDay, today) > 1 ? 0 : state.streak;
+}
+
+export const addXp =(state, n) => ({ ...state, xp: state.xp + n });
 
 export function levelFor(xp) {
   let i = LEVELS.length - 1;

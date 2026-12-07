@@ -115,3 +115,12 @@ test("makeBackup labels the app and version", () => {
   assert.equal(b.app, "devops-daily");
   assert.equal(b.version, 1);
 });
+
+test("entries carry the subtopic id so the UI can link a note back to its lesson", () => {
+  let s = setNote(defaultState(), SUB, "n", "2026-12-07");
+  s = markMissed(s, "k8s-ts-01", "2026-12-06");
+  s = setNote(s, "gone-sub", "orphan", "2026-12-05");
+  assert.deepEqual(notebookEntries(s, topics).map((e) => [e.kind, e.subtopicId]), [
+    ["note", SUB], ["missed", SUB], ["note", "gone-sub"],
+  ]);
+});

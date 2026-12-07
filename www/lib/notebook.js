@@ -33,14 +33,14 @@ export function notebookEntries(state, topics, query = "") {
     const hit = subs.get(id);
     entries.push({
       ...(hit ? { topicId: hit.t.id, topicTitle: hit.t.title } : OTHER),
-      kind: "note", subtopicTitle: hit ? hit.s.title : id, text: note.text, day: note.updated,
+      kind: "note", subtopicId: id, subtopicTitle: hit ? hit.s.title : id, text: note.text, day: note.updated,
     });
   }
   for (const [id, day] of Object.entries(state.missed)) {
     const hit = questions.get(id);
     entries.push({
       ...(hit ? { topicId: hit.t.id, topicTitle: hit.t.title } : OTHER),
-      kind: "missed", subtopicTitle: hit ? hit.s.title : id, text: hit ? hit.q.prompt : id, day,
+      kind: "missed", subtopicId: hit ? hit.s.id : id, subtopicTitle: hit ? hit.s.title : id, text: hit ? hit.q.prompt : id, day,
       ...(hit && { question: hit.q }),
     });
   }
