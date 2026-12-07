@@ -1,1 +1,7 @@
+node_modules/
+android/app/build/
+android/build/
+.gradle/
 .superpowers/
+*.apk
+!releases/*.apk

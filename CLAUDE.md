@@ -1,3 +1,1 @@
-# DevOps Daily
-
-Start with docs/HANDOFF.md. Agent rules will live in AGENTS.md (created in plan Task 1).
+See AGENTS.md. For context and decisions already made, start with docs/HANDOFF.md.
