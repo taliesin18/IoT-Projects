@@ -2,6 +2,7 @@
   "topics": [
     "01-linux.json",
     "02-networking.json",
+    "04-git.json",
     "09-iac.json",
     "10-gitops.json",
     "11-observability.json",
