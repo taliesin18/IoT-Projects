@@ -8,7 +8,7 @@
     "test": "node --test",
     "validate": "node tools/validate-content.mjs",
     "android:sync": "npx cap sync android",
-    "android:build": "npx cap sync android && cd android && gradlew.bat assembleDebug"
+    "android:build": "npx cap sync android && cd android && .\\gradlew.bat assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
