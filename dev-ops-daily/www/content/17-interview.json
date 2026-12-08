@@ -1,0 +1,36 @@
+{
+  "id": "interview",
+  "title": "Interview craft",
+  "tier": "professional",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "interview-infrastructure-system-design",
+      "title": "Infrastructure system design"
+    },
+    {
+      "id": "interview-live-troubleshooting-drills",
+      "title": "Live troubleshooting drills"
+    },
+    {
+      "id": "interview-scripting-exercises",
+      "title": "Scripting exercises"
+    },
+    {
+      "id": "interview-star-stories-from-incidents",
+      "title": "STAR stories from incidents"
+    },
+    {
+      "id": "interview-take-home-tasks",
+      "title": "Take-home tasks"
+    },
+    {
+      "id": "interview-portfolio-projects",
+      "title": "Portfolio projects"
+    },
+    {
+      "id": "interview-certifications-cka-terraform-associate-a",
+      "title": "Certifications: CKA, Terraform Associate, AWS SAA and DevOps Pro"
+    }
+  ]
+}

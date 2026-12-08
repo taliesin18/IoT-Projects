@@ -1,0 +1,28 @@
+{
+  "id": "ai",
+  "title": "AI in DevOps",
+  "tier": "professional",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "ai-ai-assisted-pipelines",
+      "title": "AI-assisted pipelines"
+    },
+    {
+      "id": "ai-agents-with-guardrails",
+      "title": "Agents with guardrails"
+    },
+    {
+      "id": "ai-llm-observability",
+      "title": "LLM observability"
+    },
+    {
+      "id": "ai-mlops-basics",
+      "title": "MLOps basics"
+    },
+    {
+      "id": "ai-dora-ai-capabilities-model",
+      "title": "DORA AI capabilities model"
+    }
+  ]
+}

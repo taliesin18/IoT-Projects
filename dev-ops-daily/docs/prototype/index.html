@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevOps Daily Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a focused coach — brisk, encouraging, no fluff
+   IDEA: a CI/CD pipeline run; your study path is stages that go green
+   PICTURE: today's question card under a pipeline strip of your progress
+   COLOUR+TYPE: sky #4fb3e8 field, white, ink #10223a, orange #ff7a1a accent; night #0b1726. Outfit + Inter
+   LAYOUT: one column app, top bar with streak/XP, tab nav (bottom on phones) */
+:root{color-scheme:light dark;--bg:light-dark(#f4f8fb,#0b1726);--card:light-dark(#fff,#13233a);--ink:light-dark(#10223a,#e8f1f8);--mute:light-dark(#4d6178,#9fb3c8);--line:light-dark(#d9e5ef,#22374f);--sky:#4fb3e8;--skyd:light-dark(#1f7fb5,#7cc8f0);--or:#ff7a1a;--ok:light-dark(#127a4b,#4fd18f);--bad:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(24px,4vw,32px)}h3{font-size:19px}
+a{color:var(--skyd)}button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}
+.muted{color:var(--mute)}.small{font-size:13.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sky);color:#10223a}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:18px}
+.brand{font:700 22px Outfit,sans-serif;display:flex;gap:10px;align-items:center}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,.75);border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px;white-space:nowrap}
+.chip b{color:#c2410c}
+.lvl{width:100%;height:8px;background:rgba(16,34,58,.18);border-radius:9px;overflow:hidden}
+.lvl i{display:block;height:100%;background:#10223a;border-radius:9px;transition:width .5s}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 12px;text-decoration:none;color:var(--mute);font-size:12.5px;font-weight:600;min-height:56px}
+nav.tabs a svg{width:22px;height:22px}
+nav.tabs a[aria-current=page]{color:var(--skyd)}
+nav.tabs a[aria-current=page] svg{stroke:var(--or)}
+@media(min-width:900px){body{padding-bottom:0}nav.tabs{position:sticky;top:0;bottom:auto;border:0;border-bottom:1px solid var(--line);grid-template-columns:repeat(5,auto);justify-content:center;gap:8px}nav.tabs a{flex-direction:row;gap:8px;font-size:15px;padding:14px 18px}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 16c0-5 4-8 7-8 5 0 7 8 10 8s3-3 3-3" fill="none" stroke="#10223a" stroke-width="3" stroke-linecap="round"/><path d="M26 16c0 5-4 8-7 8-5 0-7-8-10-8s-3 3-3 3" fill="none" stroke="#ff7a1a" stroke-width="3" stroke-linecap="round"/></svg>DevOps Daily</div>
+    <div class="stats">
+      <span class="chip" id="cStreak">Streak <b>0</b></span>
+      <span class="chip" id="cXp">0 XP</span>
+      <span class="chip" id="cLvl">Intern</span>
+    </div>
+    <div class="lvl" aria-hidden="true"><i id="lvlBar" style="width:0"></i></div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Sections">
+  <a href="#today" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</a>
+  <a href="#roadmap" data-v="roadmap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h7a3 3 0 0 1 0 6H10a3 3 0 0 0 0 6h7"/></svg>Roadmap</a>
+  <a href="#practice" data-v="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg>Practice</a>
+  <a href="#library" data-v="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 1-3 14-3-1z"/></svg>Library</a>
+  <a href="#trends" data-v="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Trends</a>
+</nav>
+
+<style>
+main{padding-block:24px 40px}
+section.view{display:none}section.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px);margin-bottom:18px}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 22px}
+.stage{border-radius:10px;padding:10px;background:var(--card);border:1px solid var(--line);font-size:13.5px}
+.stage b{display:block;font:600 15px Outfit,sans-serif}
+.stage .bar{height:6px;border-radius:6px;background:var(--line);margin-top:8px;overflow:hidden}
+.stage .bar i{display:block;height:100%;background:var(--ok)}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--sky) 22%,transparent);color:var(--skyd);margin-bottom:10px}
+.q{font:600 clamp(19px,3vw,23px)/1.3 Outfit,sans-serif;margin:4px 0 16px}
+.opts{display:grid;gap:10px}
+.opt{text-align:start;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;transition:border-color .15s}
+.opt:hover:not(:disabled){border-color:var(--sky)}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.why{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--bg);border-left:4px solid var(--or)}
+.btn{background:var(--or);color:#1a0e04;border:0;border-radius:12px;padding:12px 18px;font-weight:600;min-height:46px}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.mini{font-size:14px}
+</style>
+<main class="wrap">
+
+<section class="view" id="v-today">
+  <h2 id="hello">Today's run</h2>
+  <p class="muted" style="margin-top:0">One question a day, one roadmap step a week. Small and steady beats cramming.</p>
+  <div class="pipe" id="pipe"></div>
+  <div class="card" id="daily"></div>
+  <div class="grid2">
+    <div class="card"><h3>Next on your roadmap</h3><div id="nextMod" class="mini"></div></div>
+    <div class="card"><h3>Review queue</h3><p id="dueTxt" class="mini muted"></p><a class="btn" href="#practice" style="display:inline-block;text-decoration:none">Start practice</a></div>
+  </div>
+</section>
+
+<style>
+.tier{margin:26px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tier h3{font-size:22px;margin:0}
+details.mod{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+details.mod summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;gap:12px;align-items:center;min-height:56px}
+details.mod summary::-webkit-details-marker{display:none}
+.dot{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;font-weight:700}
+.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.mod .body{padding:0 16px 16px 54px}
+.mod ul{padding-left:18px;margin:6px 0}
+.mod .meta{font-size:13.5px;color:var(--mute)}
+@media(max-width:600px){.mod .body{padding-left:16px}}
+</style>
+<section class="view" id="v-roadmap">
+  <h2>Beginner to professional roadmap</h2>
+  <p class="muted" style="margin-top:0">Built on the order most 2026 roadmaps agree on: Linux and Git first, then scripting, cloud, CI/CD, IaC and containers, then Kubernetes, GitOps, observability and security, then SRE and platform work. Finish the project in each step before marking it done.</p>
+  <div id="roadmap"></div>
+</section>
+
+<style>
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}
+.seg button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font-size:14.5px;font-weight:500}
+.seg button[aria-pressed=true]{border-color:var(--or);background:color-mix(in srgb,var(--or) 14%,transparent)}
+.boxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.boxes div{text-align:center;padding:8px 4px;border-radius:10px;background:var(--bg);font-size:13px}
+.boxes b{display:block;font:600 20px Outfit,sans-serif}
+</style>
+<section class="view" id="v-practice">
+  <h2>Practice with spaced repetition</h2>
+  <p class="muted" style="margin-top:0">Get a card right and it comes back later (1, 3, 7, 14, then 30 days). Miss it and it returns tomorrow.</p>
+  <div class="seg" id="trackSeg" role="group" aria-label="Track"></div>
+  <div class="card" id="prac"></div>
+  <div class="card"><h3>Memory boxes</h3><p class="mini muted" style="margin:0">Cards you've seen, by how well you know them.</p><div class="boxes" id="boxes"></div></div>
+</section>
+
+<style>
+.res{display:grid;gap:12px}
+.res a.item{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.res a.item:hover{border-color:var(--sky)}
+.res .k{font-size:12.5px;font-weight:600;color:var(--skyd)}
+.res b{display:block;font:600 17px Outfit,sans-serif;margin:2px 0}
+input.search{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:14px}
+</style>
+<section class="view" id="v-library">
+  <h2>Free whitepapers, books and labs</h2>
+  <p class="muted" style="margin-top:0">Everything here costs nothing to read or use. Links open outside the app.</p>
+  <input class="search" id="libQ" type="search" placeholder="Search: sre, kubernetes, security…" aria-label="Search library">
+  <div class="res" id="lib"></div>
+</section>
+
+<section class="view" id="v-trends">
+  <h2>What's trending in DevOps (late 2026)</h2>
+  <p class="muted" style="margin-top:0">What job posts and industry reports keep naming. Learn the fundamentals first; these pay off once you're in the Advanced tier.</p>
+  <div class="grid2" id="trendList"></div>
+  <div class="card">
+    <h3>Back up your progress</h3>
+    <p class="mini muted">Progress is saved in this browser only. Copy the backup code somewhere safe, or paste one here to restore it.</p>
+    <div class="row"><button class="btn ghost" id="copyBk">Copy backup code</button><button class="btn ghost" id="restBk">Restore from code</button><button class="btn ghost" id="resetBk">Reset progress</button></div>
+    <textarea id="bk" rows="3" style="width:100%;margin-top:10px;font-size:14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px" aria-label="Backup code"></textarea>
+    <p id="bkMsg" class="small muted" aria-live="polite"></p>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const MODS=[
+ {t:'Foundations',lvl:'Beginner',items:[
+  {id:'linux',n:'Linux and the shell',w:'2–3 weeks',learn:['Filesystem, permissions (chmod, chown), users and groups','Processes and services: ps, top, systemctl, journalctl','Text tools: grep, sed, awk, find, pipes and redirection','SSH keys, package managers (apt, dnf)'],proj:'Spin up an Ubuntu VM (VirtualBox, WSL or Termux on your phone). Install nginx, find its logs, and write down how you checked it was running.',res:['linuxjourney','killercoda']},
+  {id:'net',n:'Networking basics',w:'1–2 weeks',learn:['OSI vs TCP/IP layers, IP, subnets and CIDR','DNS resolution, HTTP/HTTPS, TLS certificates','Ports, firewalls, load balancers, reverse proxies','Debugging: curl, dig, ss, ping, traceroute'],proj:'Trace what happens when you open a website: run dig, then curl -v, and explain each step in your own words.',res:['roadmap']},
+  {id:'git',n:'Git and GitHub',w:'1 week',learn:['Commits, branches, merge vs rebase','Pull requests and code review','Trunk-based development and short-lived branches','Never commit secrets; .gitignore'],proj:'Put your notes from this app in a GitHub repo. Use a feature branch and open a pull request against yourself.',res:['progit']},
+  {id:'script',n:'Scripting: Bash and Python',w:'2–3 weeks',learn:['Bash: variables, loops, exit codes, set -euo pipefail','Python: files, JSON, requests, subprocess','Read YAML and JSON (jq, yq)','Write small tools, not giant scripts'],proj:'Write a script that checks disk usage and HTTP status of 3 URLs, and exits non-zero if anything fails.',res:['roadmap']}]},
+ {t:'Core',lvl:'Junior',items:[
+  {id:'docker',n:'Containers with Docker',w:'2 weeks',learn:['Images vs containers, layers and caching','Dockerfile best practices: small base, multi-stage builds, non-root user','Volumes, networks, docker compose','Registries and image tags (avoid :latest in prod)'],proj:'Containerise a small Python or Node app with a multi-stage Dockerfile; run it with a database via compose.',res:['dockerdocs','twelve']},
+  {id:'cicd',n:'CI/CD pipelines',w:'2 weeks',learn:['Continuous integration vs delivery vs deployment','GitHub Actions: workflows, jobs, runners, secrets','Pipeline as code; fast tests first','Artifacts, caching, environments, approvals'],proj:'Add a GitHub Actions workflow to your app: lint, test, build the image and push it to GitHub Container Registry.',res:['gha','dora']},
+  {id:'cloud',n:'Cloud fundamentals',w:'3 weeks',learn:['Pick one: AWS, Azure or GCP','Compute, storage, networking (VPC), IAM','Shared responsibility model','Use free tiers and set billing alerts on day one'],proj:'Deploy your container to a free-tier service and put a budget alert on the account.',res:['wellarch']},
+  {id:'iac',n:'Infrastructure as Code',w:'2–3 weeks',learn:['Terraform or OpenTofu: providers, resources, state','Remote state and locking, modules, workspaces','Ansible for configuration of servers','Plan before apply; review diffs in PRs'],proj:'Recreate your cloud setup in Terraform. Destroy it and rebuild it from code.',res:['tfdocs']}]},
+ {t:'Advanced',lvl:'Mid-level',items:[
+  {id:'k8s',n:'Kubernetes',w:'4–6 weeks',learn:['Pods, Deployments, Services, Ingress','ConfigMaps, Secrets, resource requests and limits','Probes, rolling updates, HPA','Helm charts; local clusters with kind or k3d'],proj:'Deploy your app to a kind cluster with a Helm chart, readiness probe and resource limits. Later: aim for CKA.',res:['k8sdocs','killercoda']},
+  {id:'gitops',n:'GitOps',w:'1–2 weeks',learn:['Git as the single source of truth','Pull-based deploys with Argo CD or Flux','Drift detection and self-healing','Environment promotion via PRs'],proj:'Install Argo CD in your cluster and make a commit the only way to deploy.',res:['opengitops']},
+  {id:'obs',n:'Observability',w:'2–3 weeks',learn:['Metrics, logs, traces: what each answers','Prometheus + Grafana basics, PromQL','OpenTelemetry for vendor-neutral instrumentation','Alert on symptoms users feel, not every CPU spike'],proj:'Instrument your app with OpenTelemetry, send metrics to Prometheus and build one Grafana dashboard.',res:['otel','srebook']},
+  {id:'sec',n:'DevSecOps and supply chain',w:'2–3 weeks',learn:['Secrets management (Vault, cloud secret stores, SOPS)','Image scanning (Trivy), SAST and dependency scanning','SBOMs, signing images (Sigstore cosign), SLSA levels','Policy as code (OPA, Kyverno), least privilege'],proj:'Add Trivy and an SBOM step to your pipeline and fail the build on critical CVEs.',res:['cncfsec','slsa','ssdf','shiftdown']}]},
+ {t:'Professional',lvl:'Senior',items:[
+  {id:'sre',n:'SRE practice',w:'3 weeks',learn:['SLIs, SLOs and error budgets','Incident response, on-call, blameless postmortems','Toil reduction and capacity planning','Chaos and resilience testing'],proj:'Write an SLO for your app (e.g. 99.5% of requests under 300 ms) and a mock postmortem for an outage.',res:['srebook','srework']},
+  {id:'plat',n:'Platform engineering',w:'3 weeks',learn:['Platforms as products; internal developer platforms','Golden paths and self-service templates','Backstage, Crossplane concepts','Measure developer experience, not just uptime'],proj:'Turn your repo into a template: one command creates a new service with CI, Dockerfile and Helm chart.',res:['cncfplat','backstage']},
+  {id:'deliv',n:'Delivery performance and AI',w:'2 weeks',learn:['DORA metrics: deploy frequency, lead time, change failure rate, recovery time','AI as an amplifier: strong foundations first','Guardrails for AI agents in pipelines','Value stream thinking'],proj:'Read the DORA 2025 executive summary and write one page on how your pipeline scores on each metric.',res:['dora']},
+  {id:'finops',n:'FinOps and cost awareness',w:'1 week',learn:['Tagging, showback, unit cost','Right-sizing and autoscaling','Spot / preemptible capacity','Cost as part of design reviews'],proj:'Tag every resource in your Terraform and produce a cost-per-environment breakdown.',res:['finops']}]}
+];
+const LIB=[
+ {id:'srebook',k:'Free book · Google',n:'Site Reliability Engineering + The SRE Workbook',d:'The source for SLOs, error budgets, toil and postmortems. Read free online.',u:'https://sre.google/books/'},
+ {id:'srework',k:'Free book · Google',n:'Building Secure and Reliable Systems',d:'Security and reliability as one discipline; also free at the same page.',u:'https://sre.google/books/'},
+ {id:'dora',k:'Report · DORA / Google Cloud',n:'2025 State of AI-assisted Software Development',d:'Nearly 5,000 practitioners surveyed; finds AI amplifies whatever strengths or weaknesses a team already has.',u:'https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf'},
+ {id:'cncfsec',k:'Whitepaper · CNCF',n:'Cloud Native Security Whitepaper v2',d:'Security across develop, distribute, deploy and runtime phases.',u:'https://tag-security.cncf.io/community/resources/security-whitepaper/'},
+ {id:'shiftdown',k:'Paper · CNCF',n:'Kubernetes Shift Down Security',d:'How platform teams move security into the platform with policy as code.',u:'https://www.cncf.io/blog/2025/02/25/announcing-the-kubernetes-shift-down-security-paper/'},
+ {id:'cncfplat',k:'Whitepaper · CNCF',n:'CNCF Platforms Whitepaper',d:'What an internal platform is, its capabilities and how to measure it.',u:'https://tag-app-delivery.cncf.io/whitepapers/platforms/'},
+ {id:'twelve',k:'Methodology',n:'The Twelve-Factor App',d:'Short, classic guide to building apps that deploy cleanly.',u:'https://12factor.net/'},
+ {id:'wellarch',k:'Framework · AWS',n:'AWS Well-Architected Framework',d:'Six pillars: operational excellence, security, reliability, performance, cost, sustainability.',u:'https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html'},
+ {id:'slsa',k:'Standard · OpenSSF',n:'SLSA: Supply-chain Levels for Software Artifacts',d:'Levels for build provenance and tamper resistance.',u:'https://slsa.dev/'},
+ {id:'ssdf',k:'Standard · NIST',n:'Secure Software Development Framework (SP 800-218)',d:'Government baseline for secure SDLC practices.',u:'https://csrc.nist.gov/projects/ssdf'},
+ {id:'opengitops',k:'Principles · CNCF',n:'OpenGitOps principles',d:'The four principles: declarative, versioned, pulled automatically, continuously reconciled.',u:'https://opengitops.dev/'},
+ {id:'otel',k:'Docs',n:'OpenTelemetry documentation',d:'Concepts and getting-started guides for traces, metrics and logs.',u:'https://opentelemetry.io/docs/'},
+ {id:'roadmap',k:'Roadmap',n:'roadmap.sh DevOps roadmap',d:'Community roadmap with a beginner version and project ideas.',u:'https://roadmap.sh/devops'},
+ {id:'linuxjourney',k:'Free course',n:'Linux Journey',d:'Bite-size Linux lessons that read well on a phone.',u:'https://linuxjourney.com/'},
+ {id:'progit',k:'Free book',n:'Pro Git',d:'The full Git book, free online.',u:'https://git-scm.com/book/en/v2'},
+ {id:'dockerdocs',k:'Docs',n:'Docker docs: get started',d:'Official tutorial plus Dockerfile best practices.',u:'https://docs.docker.com/get-started/'},
+ {id:'gha',k:'Docs',n:'GitHub Actions documentation',d:'Workflows, runners and secrets; free minutes for public repos.',u:'https://docs.github.com/en/actions'},
+ {id:'tfdocs',k:'Tutorials',n:'Terraform tutorials',d:'Free hands-on tutorials per cloud provider.',u:'https://developer.hashicorp.com/terraform/tutorials'},
+ {id:'k8sdocs',k:'Docs',n:'Kubernetes documentation and tutorials',d:'Official concepts and interactive basics.',u:'https://kubernetes.io/docs/tutorials/'},
+ {id:'backstage',k:'Docs',n:'Backstage documentation',d:'The open-source developer portal behind many IDPs.',u:'https://backstage.io/docs/overview/what-is-backstage'},
+ {id:'finops',k:'Framework',n:'FinOps Framework',d:'Principles, phases and capabilities of cloud financial management.',u:'https://www.finops.org/framework/'},
+ {id:'killercoda',k:'Free labs',n:'Killercoda',d:'Free browser-based Linux and Kubernetes playgrounds. Best on a laptop or tablet.',u:'https://killercoda.com/'}
+];
+const TR=[
+ ['Platform engineering','Platform teams build golden paths and self-service portals so developers can ship without tickets. Learn: Backstage, templates, platform-as-product.','plat'],
+ ['Agentic AI across delivery','AI agents now help write code, review PRs and handle ops tasks. Narrow, task-specific agents with guardrails are what works. Learn: DORA 2025, safe automation.','deliv'],
+ ['OpenTelemetry as the default','Major clouds and languages support it natively, so one instrumentation works with any backend.','obs'],
+ ['Software supply chain security','SBOMs, signed images and SLSA provenance are moving from nice-to-have to required.','sec'],
+ ['GitOps everywhere','If it isn\'t in Git, it doesn\'t deploy. Argo CD and Flux are standard in Kubernetes shops.','gitops'],
+ ['FinOps and cost-aware design','Teams are expected to know the cost of what they run and design for it.','finops']
+];
+// [track, question, options, answer index, explanation]
+const Q=[
+ ['linux','Which command shows the most recent logs for a systemd service called nginx?',['journalctl -u nginx -n 50','systemctl logs nginx','cat /var/nginx.log','dmesg nginx'],0,'journalctl reads the systemd journal; -u picks the unit and -n limits the line count.'],
+ ['linux','What does chmod 640 file.txt give the group?',['Read and write','Read only','No access','Execute only'],1,'Digits are owner/group/others. 6 = rw, 4 = r, 0 = none, so the group can read only.'],
+ ['linux','In a Bash script, what does set -e do?',['Echoes every command','Exits on the first command that fails','Enables extended globbing','Exports all variables'],1,'set -e stops the script when a command returns non-zero. Pair it with -u (unset vars) and -o pipefail.'],
+ ['linux','Which tool lists listening TCP ports and the processes behind them?',['ss -tlnp','ls -port','top -n','chmod -l'],0,'ss -t (TCP) -l (listening) -n (numeric) -p (process). It replaced netstat on most distros.'],
+ ['net','A /24 IPv4 subnet has how many addresses in total?',['24','128','256','1024'],2,'32 − 24 = 8 host bits, and 2⁸ = 256 addresses (254 usable hosts).'],
+ ['net','Which DNS record maps a name to an IPv4 address?',['CNAME','MX','A','TXT'],2,'A records hold IPv4 addresses, AAAA hold IPv6. CNAME points one name at another name.'],
+ ['net','What HTTP status class means a server-side error?',['2xx','3xx','4xx','5xx'],3,'5xx is server error (500, 502, 503). 4xx means the client sent something wrong.'],
+ ['git','A secret was committed and pushed, then deleted in the next commit. What should you do?',['Nothing, it\'s deleted','Revoke and rotate the secret','Rename the file','Make the repo private'],1,'Git history still holds it. Treat the secret as leaked: revoke it, issue a new one, then clean history if needed.'],
+ ['git','What does git rebase main do on your feature branch?',['Deletes main','Replays your commits on top of main','Merges feature into main','Reverts your last commit'],1,'Rebase rewrites your branch so it starts from the tip of main, giving linear history. Don\'t rebase shared branches.'],
+ ['git','Trunk-based development mainly encourages…',['Long-lived release branches','Small, frequent merges to the main branch','One branch per developer forever','Merging only once a month'],1,'Short-lived branches merged often reduce merge pain, and DORA research links it to better delivery performance.'],
+ ['docker','Why use a multi-stage Dockerfile?',['To run several containers','To keep build tools out of the final image','To speed up the network','To avoid using a registry'],1,'Build in one stage, copy only the result into a slim runtime stage. Smaller images, fewer vulnerabilities.'],
+ ['docker','What is the difference between an image and a container?',['They are the same','An image is a template; a container is a running instance of it','A container is stored in a registry','An image runs; a container is a file'],1,'Images are immutable layered templates. Containers are processes started from them with a writable layer.'],
+ ['docker','Why avoid the :latest tag in production deploys?',['It is slower','It is not reproducible: it can point to a different image tomorrow','Registries reject it','It disables caching'],1,'Pin a version or digest so the same deploy always runs the same bits and rollbacks are reliable.'],
+ ['docker','Which Dockerfile instruction helps avoid running as root?',['EXPOSE','USER','WORKDIR','ENTRYPOINT'],1,'USER switches to a non-root user for the following steps and at runtime.'],
+ ['cicd','Continuous delivery means…',['Every commit auto-deploys to production','Every change is kept releasable; production deploy may need a button press','Developers deliver code by email','Tests run weekly'],1,'Continuous deployment removes the button; continuous delivery keeps everything always ready to release.'],
+ ['cicd','Where should API keys used by a GitHub Actions workflow live?',['In the YAML file','In repository or environment secrets','In the README','In a commit message'],1,'Use encrypted secrets (or OIDC to the cloud, which avoids long-lived keys entirely).'],
+ ['cicd','Why run fast unit tests before slow integration tests?',['Fail fast and give feedback sooner','Integration tests are optional','To use more runners','It is required by Git'],0,'Ordering by speed means most broken commits fail in seconds, not minutes.'],
+ ['cicd','Which is NOT one of the four classic DORA delivery metrics?',['Deployment frequency','Lead time for changes','Lines of code per day','Change failure rate'],2,'The four are deploy frequency, lead time, change failure rate and time to restore. Lines of code is not a performance metric.'],
+ ['iac','What does terraform plan do?',['Applies changes immediately','Shows what would change without changing it','Deletes the state file','Installs Terraform'],1,'plan compares code, state and real infrastructure, and prints the diff. apply makes the changes.'],
+ ['iac','Why store Terraform state remotely with locking?',['It looks nicer','So a team shares one state and two applies don\'t collide','Terraform requires the cloud','To hide it from Git history only'],1,'Remote backends (S3+lock, Terraform Cloud, etc.) give a shared source of truth and prevent concurrent writes.'],
+ ['iac','Ansible is best described as…',['A container runtime','An agentless configuration management tool over SSH','A monitoring system','A cloud provider'],1,'Ansible pushes configuration over SSH with YAML playbooks, no agent needed on targets.'],
+ ['cloud','Under the shared responsibility model, who patches the OS of a VM you launched?',['The cloud provider','You','Nobody','The ISP'],1,'On IaaS you own the guest OS. The provider secures the physical hosts and hypervisor.'],
+ ['cloud','The safest first step on a new cloud free-tier account is…',['Create access keys for root','Set up billing alerts and MFA','Open all ports','Disable logging'],1,'MFA on root plus budget alerts protects you from both attackers and surprise bills.'],
+ ['k8s','Which object keeps a set number of identical Pods running and handles rolling updates?',['Service','Deployment','ConfigMap','Namespace'],1,'A Deployment manages ReplicaSets, which keep the desired number of Pods and roll out new versions.'],
+ ['k8s','A readiness probe failing means…',['The container is killed','The Pod is removed from Service endpoints until it is ready','The node reboots','The image is deleted'],1,'Readiness controls traffic. Liveness failures restart the container.'],
+ ['k8s','What gives a stable network name and IP to a changing set of Pods?',['Ingress only','Service','PersistentVolume','Secret'],1,'A Service selects Pods by label and gives them a stable virtual IP and DNS name.'],
+ ['k8s','Why set resource requests on containers?',['For pretty dashboards','So the scheduler can place Pods on nodes with enough capacity','To enable logs','Requests are ignored'],1,'Requests drive scheduling; limits cap usage. Without them, noisy neighbours and evictions get worse.'],
+ ['k8s','Kubernetes Secrets are, by default…',['Strongly encrypted everywhere','Base64-encoded and need encryption at rest configured','Stored only in Git','Visible only to root'],1,'Base64 is encoding, not encryption. Enable etcd encryption and restrict RBAC, or use an external secret store.'],
+ ['obs','Which signal best answers "where did this one slow request spend its time"?',['Metrics','Logs','Traces','Uptime checks'],2,'Traces follow a request across services with timed spans.'],
+ ['obs','OpenTelemetry\'s main value is…',['A paid dashboard','Vendor-neutral instrumentation for traces, metrics and logs','A replacement for Kubernetes','A CI runner'],1,'Instrument once, send to any backend. It is now supported natively by the major clouds.'],
+ ['obs','A good alert is based on…',['Every CPU spike','Symptoms users feel, like error rate or latency against an SLO','Disk usage of 10%','Number of log lines'],1,'Alert on user impact; investigate causes with dashboards. Cause-based alerts create noise and fatigue.'],
+ ['sec','What is an SBOM?',['A load balancer','A list of all components and dependencies in your software','A firewall rule','A type of container'],1,'A Software Bill of Materials lets you answer "are we affected?" quickly when a new CVE drops.'],
+ ['sec','Trivy is mainly used to…',['Scan images and IaC for vulnerabilities and misconfigurations','Deploy to Kubernetes','Store secrets','Write Terraform'],0,'Trivy scans container images, filesystems, repos and IaC; easy to drop into CI.'],
+ ['sec','"Shift down" security means…',['Lower security standards','Moving security controls into the platform so developers get them by default','Only scanning in production','Turning off policies'],1,'CNCF\'s paper argues platforms should embed guardrails like policy as code, rather than load every check onto developers.'],
+ ['sec','Sigstore cosign is used to…',['Sign and verify container images','Compress images','Scale Pods','Write Helm charts'],0,'Signing proves who built an artifact; verification at deploy blocks tampered images.'],
+ ['sre','An SLO of 99.9% monthly availability allows roughly how much downtime in 30 days?',['4.3 minutes','43 minutes','7.2 hours','1 day'],1,'0.1% of 43,200 minutes ≈ 43 minutes. That allowance is your error budget.'],
+ ['sre','What is an error budget used for?',['Paying fines','Balancing release speed against reliability','Buying servers','Counting bugs'],1,'If budget remains, ship faster; if it\'s spent, prioritise reliability work.'],
+ ['sre','A blameless postmortem focuses on…',['Who caused the incident','Systems and processes that allowed it, and fixes','Keeping it secret','Punishing on-call'],1,'Blame hides information. Focus on contributing factors and action items.'],
+ ['sre','In SRE terms, "toil" is…',['Creative engineering work','Manual, repetitive, automatable operational work','Meetings','Writing docs'],1,'Google\'s SRE book suggests keeping toil under about half an engineer\'s time and automating the rest.'],
+ ['plat','A "golden path" in platform engineering is…',['The only allowed language','A supported, paved way to build and ship a service','A premium cloud tier','A network route'],1,'Golden paths are opinionated templates and workflows that make the right way the easy way, without forbidding others.'],
+ ['plat','Treating the platform "as a product" means…',['Selling it externally','Having users (developers), measuring adoption and satisfaction, and iterating','Charging per deploy','Never changing it'],1,'Platform teams succeed when developers choose to use the platform because it helps them.'],
+ ['plat','GitOps tools like Argo CD deploy by…',['Pushing from a laptop','Pulling desired state from Git and reconciling the cluster to match','Emailing manifests','Running cron on each node'],1,'Pull-based reconciliation also detects and corrects drift.'],
+ ['deliv','DORA 2025 describes AI\'s main role in software delivery as…',['A replacement for engineers','An amplifier of a team\'s existing strengths and weaknesses','Irrelevant','Only useful for documentation'],1,'Strong foundations (tests, small batches, platforms) let AI speed you up; weak ones let it speed up the mess.'],
+ ['deliv','Small batch sizes help delivery because…',['They use less disk','Changes are easier to review, test and roll back','Git requires it','Managers prefer them'],1,'Smaller changes lower risk per deploy and shorten feedback loops.'],
+ ['finops','Why tag cloud resources?',['Tags make them faster','To attribute cost and ownership to teams and environments','Tags are required to boot','To hide them'],1,'Without tags you can\'t do showback, find owners, or clean up waste.']
+];
+const TRACKS={all:'All',linux:'Linux',net:'Networking',git:'Git',docker:'Docker',cicd:'CI/CD',cloud:'Cloud',iac:'IaC',k8s:'Kubernetes',obs:'Observability',sec:'Security',sre:'SRE',plat:'Platform',deliv:'Delivery & AI',finops:'FinOps'};
+const LEVELS=[[0,'Intern'],[150,'Junior'],[500,'Associate'],[1100,'Mid-level'],[2000,'Senior'],[3500,'Staff'],[5500,'Principal']];
+const GAP=[0,1,3,7,14,30];
+const KEY='devops-daily-v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const toD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const diff=(a,b)=>Math.round((toD(b)-toD(a))/864e5);
+const addDays=(s,n)=>{const d=toD(s);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let S={xp:0,streak:0,last:null,daily:{},done:{},cards:{},track:'all'};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function level(){let i=0;LEVELS.forEach((l,j)=>{if(S.xp>=l[0])i=j});const cur=LEVELS[i],nx=LEVELS[i+1];return{name:cur[1],pct:nx?(S.xp-cur[0])/(nx[0]-cur[0])*100:100,next:nx}}
+function activity(){const t=today();if(S.last===t)return;S.streak=(S.last&&diff(S.last,t)===1)?S.streak+1:1;S.last=t}
+function header(){
+  const t=today();const alive=S.last&&diff(S.last,t)<=1;
+  $('#cStreak').innerHTML='Streak <b>'+(alive?S.streak:0)+'</b> day'+((alive?S.streak:0)===1?'':'s');
+  $('#cXp').textContent=S.xp+' XP';const L=level();$('#cLvl').textContent=L.name;$('#lvlBar').style.width=L.pct+'%';
+}
+function allMods(){return MODS.flatMap(t=>t.items.map(m=>Object.assign({tier:t.t},m)))}
+function renderPipe(){
+  $('#pipe').innerHTML=MODS.map(t=>{const n=t.items.filter(m=>S.done[m.id]).length;return'<div class="stage"><b>'+t.t+'</b><span class="muted">'+n+'/'+t.items.length+' · '+t.lvl+'</span><div class="bar"><i style="width:'+(n/t.items.length*100)+'%"></i></div></div>'}).join('');
+  const nx=allMods().find(m=>!S.done[m.id]);
+  $('#nextMod').innerHTML=nx?'<p style="margin:0 0 6px"><b>'+esc(nx.n)+'</b> <span class="muted">· '+nx.tier+' · '+nx.w+'</span></p><p class="muted" style="margin:0 0 12px">'+esc(nx.proj)+'</p><a class="btn ghost" style="display:inline-block;text-decoration:none" href="#roadmap">Open roadmap</a>':'<p>Every step done. You\'re operating at a professional level — keep reviewing and build in public.</p>';
+  const due=dueCards('all').length;$('#dueTxt').textContent=due?due+' card'+(due>1?'s':'')+' ready to review.':'Nothing due. New cards are always available.';
+}
+function qCard(q,el,onAns,label){
+  el.innerHTML='<span class="tag">'+esc(label||TRACKS[q[0]])+'</span><p class="q">'+esc(q[1])+'</p><div class="opts">'+q[2].map((o,i)=>'<button class="opt" data-i="'+i+'">'+esc(o)+'</button>').join('')+'</div><div class="res-slot"></div>';
+  el.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
+    const i=+b.dataset.i,ok=i===q[3];
+    el.querySelectorAll('.opt').forEach((x,j)=>{x.disabled=true;if(j===q[3])x.classList.add('right');else if(j===i)x.classList.add('wrong')});
+    el.querySelector('.res-slot').innerHTML='<div class="why"><b>'+(ok?'Correct.':'Not quite.')+'</b> '+esc(q[4])+'</div>';
+    onAns(ok,el.querySelector('.res-slot'));
+  }));
+}
+function renderDaily(){
+  const t=today(),idx=Math.abs(diff('2026-01-01',t))%Q.length,q=Q[idx],el=$('#daily'),rec=S.daily[t];
+  qCard(q,el,(ok,slot)=>{
+    if(!S.daily[t]){S.daily[t]=ok?1:0;S.xp+=ok?30:10;activity();save();header();renderPipe()}
+    slot.insertAdjacentHTML('beforeend','<p class="small muted" style="margin:10px 0 0">'+(ok?'+30 XP':'+10 XP for showing up')+' · New question tomorrow.</p>');
+  },'Question of the day · '+TRACKS[q[0]]);
+  if(rec!==undefined){const b=el.querySelectorAll('.opt')[q[3]];el.querySelectorAll('.opt').forEach(x=>x.disabled=true);b.classList.add('right');el.querySelector('.res-slot').innerHTML='<div class="why"><b>Done for today.</b> '+esc(q[4])+'</div>'}
+  const h=new Date().getHours();$('#hello').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+' — today\'s run';
+}
+function renderRoadmap(){
+  $('#roadmap').innerHTML=MODS.map(t=>'<div class="tier"><h3>'+t.t+'</h3><span class="muted small">'+t.lvl+' level</span></div>'+t.items.map(m=>{
+    const d=S.done[m.id];
+    return'<details class="mod'+(d?' done':'')+'"><summary><span class="dot">'+(d?'✓':'')+'</span><span><b>'+esc(m.n)+'</b><br><span class="meta">'+m.w+'</span></span></summary><div class="body"><b>Learn</b><ul>'+m.learn.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p><b>Project:</b> '+esc(m.proj)+'</p><p class="meta">Read: '+m.res.map(r=>{const l=LIB.find(x=>x.id===r);return l?'<a href="'+l.u+'" target="_blank" rel="noopener">'+esc(l.n)+'</a>':''}).join(' · ')+'</p><div class="row"><button class="btn'+(d?' ghost':'')+'" data-m="'+m.id+'">'+(d?'Mark not done':'Mark done · +100 XP')+'</button><button class="btn ghost" data-p="'+m.id+'">Practice this</button></div></div></details>'}).join('')).join('');
+  $('#roadmap').querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.m;if(S.done[id]){delete S.done[id];S.xp=Math.max(0,S.xp-100)}else{S.done[id]=today();S.xp+=100;activity()}save();header();renderRoadmap();renderPipe();document.querySelector('[data-m="'+id+'"]').closest('details').open=true}));
+  $('#roadmap').querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const map={linux:'linux',net:'net',git:'git',script:'linux',docker:'docker',cicd:'cicd',cloud:'cloud',iac:'iac',k8s:'k8s',gitops:'plat',obs:'obs',sec:'sec',sre:'sre',plat:'plat',deliv:'deliv',finops:'finops'};S.track=map[b.dataset.p]||'all';save();location.hash='practice'}));
+}
+function dueCards(tr){const t=today();return Q.map((q,i)=>i).filter(i=>(tr==='all'||Q[i][0]===tr)&&S.cards[i]&&S.cards[i].due<=t)}
+function nextCard(tr){const due=dueCards(tr);if(due.length)return due[0];const fresh=Q.map((q,i)=>i).filter(i=>(tr==='all'||Q[i][0]===tr)&&!S.cards[i]);return fresh.length?fresh[Math.floor(Math.random()*fresh.length)]:null}
+let sess=0;
+function renderPractice(){
+  $('#trackSeg').innerHTML=Object.entries(TRACKS).map(([k,v])=>'<button aria-pressed="'+(S.track===k)+'" data-t="'+k+'">'+v+'</button>').join('');
+  $('#trackSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.track=b.dataset.t;save();renderPractice()}));
+  const i=nextCard(S.track),el=$('#prac');
+  if(i===null){el.innerHTML='<h3>All caught up</h3><p class="muted">You\'ve seen every card in this track and none are due. Pick another track or come back tomorrow.</p>'}
+  else qCard(Q[i],el,(ok,slot)=>{
+    const c=S.cards[i]||{box:0};c.box=ok?Math.min(5,c.box+1):1;c.due=addDays(today(),ok?GAP[c.box]:1);S.cards[i]=c;S.xp+=ok?10:2;sess++;activity();save();header();renderBoxes();renderPipe();
+    slot.insertAdjacentHTML('beforeend','<div class="row" style="margin-top:12px"><button class="btn" id="nxt">Next card</button><span class="small muted">'+sess+' this session · back in '+(ok?GAP[c.box]:1)+' day'+((ok?GAP[c.box]:1)>1?'s':'')+'</span></div>');
+    $('#nxt').addEventListener('click',renderPractice);$('#nxt').focus();
+  });
+  renderBoxes();
+}
+function renderBoxes(){const n=[0,0,0,0,0];Object.values(S.cards).forEach(c=>n[Math.max(0,c.box-1)]++);$('#boxes').innerHTML=n.map((v,i)=>'<div><b>'+v+'</b>'+['New','Learning','Familiar','Strong','Mastered'][i]+'</div>').join('')}
+function renderLib(){const q=($('#libQ').value||'').toLowerCase();$('#lib').innerHTML=LIB.filter(l=>(l.n+l.d+l.k).toLowerCase().includes(q)).map(l=>'<a class="item" href="'+l.u+'" target="_blank" rel="noopener"><span class="k">'+esc(l.k)+'</span><b>'+esc(l.n)+'</b><span class="muted mini">'+esc(l.d)+'</span></a>').join('')||'<p class="muted">No matches.</p>'}
+function renderTrends(){$('#trendList').innerHTML=TR.map(t=>'<div class="card" style="margin:0"><h3>'+esc(t[0])+'</h3><p class="mini muted">'+esc(t[1])+'</p><a href="#roadmap" class="small">Roadmap step: '+esc(allMods().find(m=>m.id===t[2]).n)+'</a></div>').join('')}
+$('#libQ').addEventListener('input',renderLib);
+$('#copyBk').addEventListener('click',()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$('#bk').value=code;navigator.clipboard?.writeText(code).then(()=>$('#bkMsg').textContent='Copied. Paste it into a note or email to yourself.',()=>$('#bkMsg').textContent='Select the code above and copy it.')});
+$('#restBk').addEventListener('click',()=>{try{const o=JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim()))));if(typeof o.xp!=='number')throw 0;S=Object.assign({xp:0,streak:0,last:null,daily:{},done:{},cards:{},track:'all'},o);save();boot();$('#bkMsg').textContent='Progress restored.'}catch(e){$('#bkMsg').textContent='That code didn\'t work. Check you pasted all of it.'}});
+let armed=false;$('#resetBk').addEventListener('click',e=>{if(!armed){armed=true;e.target.textContent='Tap again to erase everything';setTimeout(()=>{armed=false;e.target.textContent='Reset progress'},4000);return}S={xp:0,streak:0,last:null,daily:{},done:{},cards:{},track:'all'};save();boot();e.target.textContent='Reset progress';armed=false;$('#bkMsg').textContent='Progress cleared.'});
+const VIEWS=['today','roadmap','practice','library','trends'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'today';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='practice')renderPractice();window.scrollTo(0,0)}
+function boot(){header();renderPipe();renderDaily();renderRoadmap();renderLib();renderTrends();route()}
+window.addEventListener('hashchange',route);
+boot();
+}
+</script>
+</body>
+</html>

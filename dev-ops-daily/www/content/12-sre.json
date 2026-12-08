@@ -1,0 +1,32 @@
+{
+  "id": "sre",
+  "title": "SRE",
+  "tier": "advanced",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "sre-slis-slos-and-error-budgets",
+      "title": "SLIs, SLOs and error budgets"
+    },
+    {
+      "id": "sre-incident-command-and-postmortems",
+      "title": "Incident command and postmortems"
+    },
+    {
+      "id": "sre-capacity-planning",
+      "title": "Capacity planning"
+    },
+    {
+      "id": "sre-chaos-engineering",
+      "title": "Chaos engineering"
+    },
+    {
+      "id": "sre-backups-and-restore-drills",
+      "title": "Backups and restore drills"
+    },
+    {
+      "id": "sre-toil",
+      "title": "Toil"
+    }
+  ]
+}

@@ -1,0 +1,1151 @@
+{
+  "id": "networking",
+  "title": "Networking",
+  "tier": "foundations",
+  "subtopics": [
+    {
+      "id": "net-tcp",
+      "title": "TCP handshake and TIME_WAIT",
+      "lesson": {
+        "body": "A TCP connection starts with a three-way handshake. The client sends a SYN carrying its initial sequence number (ISN). The server answers with a SYN that also acknowledges the client's number, and the client replies with an ACK. Each side now knows the other's starting sequence number, and old duplicate SYNs can be detected. RFC 9293 asks for ISNs that an attacker cannot easily predict.\n\nA normal close takes a FIN and an ACK in each direction. The side that closes first (the active close) moves through FIN-WAIT-1 and FIN-WAIT-2. The other side waits in CLOSE-WAIT until its application closes the socket, then goes to LAST-ACK. Many sockets stuck in CLOSE-WAIT therefore point to an application that never calls close.\n\nThe active closer ends in TIME-WAIT and must stay there for 2 x MSL. RFC 9293 takes MSL as 2 minutes. TIME-WAIT has two jobs: making sure the peer received the ACK of its FIN (a retransmitted FIN is acknowledged again and the timer restarts), and stopping delayed segments from an old connection from affecting a new one.\n\nTIME-WAIT is expected behaviour. It hurts when a client or proxy opens many short connections to the same destination and runs short of ephemeral ports (the Linux default range is 32768 to 60999). The first fix is to reuse connections with keep-alive or pooling. Linux has tcp_tw_reuse, but the kernel documentation says not to change it without expert advice.\n\nUnder a SYN flood, half-open connections fill the listener's backlog. SYN cookies avoid keeping that state, at the cost of features such as window scaling (RFC 4987). On Linux, tcp_syncookies defaults to 1 and kicks in when the SYN backlog overflows.",
+        "keyPoints": [
+          "Handshake is SYN, SYN-ACK, ACK, and it exchanges initial sequence numbers.",
+          "The side that closes first enters TIME-WAIT for 2 x MSL (MSL is 2 minutes in RFC 9293).",
+          "TIME-WAIT protects against lost final ACKs and delayed segments from old connections.",
+          "Many CLOSE-WAIT sockets mean the local application is not closing its sockets.",
+          "Port exhaustion from TIME-WAIT is best fixed by reusing connections, not by kernel tuning.",
+          "SYN cookies defend against SYN floods but give up features such as window scaling."
+        ]
+      },
+      "sources": [
+        {
+          "title": "RFC 9293 - Transmission Control Protocol (TCP)",
+          "url": "https://www.rfc-editor.org/rfc/rfc9293.html"
+        },
+        {
+          "title": "RFC 4987 - TCP SYN Flooding Attacks and Common Mitigations",
+          "url": "https://www.rfc-editor.org/rfc/rfc4987.html"
+        },
+        {
+          "title": "Linux kernel documentation - IP sysctl",
+          "url": "https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "net-tcp-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which segments make up the TCP three-way handshake, in order?",
+          "options": [
+            "SYN, ACK, FIN",
+            "SYN, SYN-ACK, ACK",
+            "SYN, ACK, SYN-ACK",
+            "SYN, SYN, ACK"
+          ],
+          "answer": 1,
+          "explanation": "The client sends a SYN, the server replies with a SYN that also acknowledges it (SYN-ACK), and the client sends a final ACK. This lets each side confirm the other's initial sequence number.",
+          "source": {
+            "title": "RFC 9293 section 3.5 - Establishing a Connection",
+            "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.5"
+          }
+        },
+        {
+          "id": "net-tcp-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which side of a TCP connection ends up in the TIME-WAIT state after a normal close?",
+          "options": [
+            "The client, because it opened the connection with the first SYN",
+            "The side that received the first FIN and has to wait for its own close",
+            "The server, because it accepted the connection and owns the listening port",
+            "The side that closes first (sends the first FIN)"
+          ],
+          "answer": 3,
+          "explanation": "TIME-WAIT is held by the active closer, the side that sends the first FIN. Which host that is depends on the application protocol, not on whether it is the client or the server.",
+          "source": {
+            "title": "RFC 9293 section 3.6 - Closing a Connection",
+            "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.6"
+          }
+        },
+        {
+          "id": "net-tcp-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Why does the side that closes first stay in TIME-WAIT after it has acknowledged the peer's FIN?",
+          "options": [
+            "To wait until the local application calls close on its socket and sends its own FIN",
+            "To give the peer time to finish sending the rest of its outstanding data",
+            "To re-acknowledge a retransmitted FIN and let old segments die out",
+            "To count down the keep-alive timer before probing the idle peer"
+          ],
+          "answer": 2,
+          "explanation": "RFC 9293 gives two purposes for TIME-WAIT: being sure the peer received the ACK of its termination request (a retransmitted FIN is acknowledged again), and keeping delayed segments of the old connection from affecting new connections. Waiting for the local close is CLOSE-WAIT, and the peer sending its remaining data is the half-closed FIN-WAIT-2 phase.",
+          "source": {
+            "title": "RFC 9293 section 3.3.2 - State Machine Overview (TIME-WAIT)",
+            "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.3.2"
+          }
+        },
+        {
+          "id": "net-tcp-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A server shows thousands of sockets in CLOSE_WAIT that never go away. What is the most likely cause?",
+          "options": [
+            "The TIME_WAIT timer is configured far too long on the server side",
+            "A SYN flood is filling the listener's backlog with half-open entries",
+            "The client's final ACK of the handshake was lost and never retransmitted",
+            "The application got the peer's FIN but never closed its socket"
+          ],
+          "answer": 3,
+          "explanation": "CLOSE-WAIT means the peer's FIN has arrived and the local side is waiting for its user to close. If sockets stay there, the application is leaking connections (for example a missing close in an error path).",
+          "source": {
+            "title": "RFC 9293 section 3.3.2 - State Machine Overview",
+            "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.3.2"
+          }
+        },
+        {
+          "id": "net-tcp-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A colleague wants to lower tcp_fin_timeout on Linux to shorten TIME_WAIT. What does that setting actually control?",
+          "options": [
+            "How long an orphaned connection waits in FIN_WAIT_2 (default 60 s)",
+            "How long a TIME_WAIT socket is kept before the port can be reused by the stack",
+            "How long a SYN_RECV entry is kept in the backlog before it is dropped",
+            "How long an established but idle connection may stay open before probes are sent"
+          ],
+          "answer": 0,
+          "explanation": "The kernel documentation describes tcp_fin_timeout as the time an orphaned connection stays in FIN_WAIT_2 before the local end aborts it, with a default of 60 seconds. It is not a TIME_WAIT setting.",
+          "source": {
+            "title": "Linux kernel documentation - IP sysctl (tcp_fin_timeout)",
+            "url": "https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html"
+          }
+        },
+        {
+          "id": "net-tcp-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "A service makes many short outbound HTTP calls to one backend. Under load it logs 'cannot assign requested address', and ss shows tens of thousands of sockets in TIME_WAIT to that backend. How do you diagnose and fix it?",
+          "modelAnswer": "1) Confirm: count TIME_WAIT sockets per destination address and port, and check the local ephemeral range (Linux default 32768 to 60999, roughly 28,000 ports). A connection is a pair of sockets, so one destination can run out of source ports. 2) Find who closes first, because the active closer holds TIME_WAIT. 3) Fix the cause: reuse connections with keep-alive, a connection pool or HTTP/2 multiplexing so there are far fewer short-lived connections. 4) Only then consider kernel changes: widen ip_local_port_range, or use tcp_tw_reuse, remembering the kernel docs say not to change it without expert advice. Do not lower tcp_max_tw_buckets, which the docs say should not be reduced artificially. 5) Spread load across more backend addresses or source addresses if the volume is genuinely high.",
+          "explanation": "TIME_WAIT is normal protocol behaviour held by the side that closes first. The durable fix is fewer, longer-lived connections, with port-range and reuse tuning as a last step.",
+          "source": {
+            "title": "Linux kernel documentation - IP sysctl",
+            "url": "https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html"
+          }
+        },
+        {
+          "id": "net-tcp-07",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "According to RFC 4987, which capability is lost when a server answers with SYN cookies?",
+          "options": [
+            "The server must keep more state per half-open connection",
+            "The server stops sending a SYN-ACK and replies only after the final ACK arrives",
+            "The window scaling option is disabled",
+            "The handshake needs four segments instead of three"
+          ],
+          "answer": 2,
+          "explanation": "SYN cookies keep no per-connection state while half-open, by encoding it in the sequence number of the SYN-ACK, which is still sent. That leaves little room for options, so window scaling is lost and only a few MSS values can be encoded.",
+          "source": {
+            "title": "RFC 4987 Appendix A - SYN Cookies",
+            "url": "https://www.rfc-editor.org/rfc/rfc4987.html#appendix-A"
+          }
+        },
+        {
+          "id": "net-tcp-08",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your public listener is timing out for new clients while established connections work fine. Running ss shows a large number of sockets in SYN_RECV from many source addresses. Walk through your response.",
+          "modelAnswer": "1) Confirm a SYN flood pattern: many SYN_RECV entries that never complete, and healthy established traffic. Compare against a legitimate traffic spike. 2) Check that syncookies are active (Linux tcp_syncookies defaults to 1 and is used when the SYN backlog overflows) and look at tcp_max_syn_backlog and somaxconn; raise them if the host is simply overloaded. 3) Know the cost: cookies disable window scaling and limit MSS values, and the kernel docs call them a fallback, not a way to carry legitimate high load. 4) Mitigate upstream: ingress filtering of spoofed sources, or a load balancer or proxy that completes handshakes before forwarding to the host (RFC 4987 sections 3.1 and 3.8). 5) After the event, review capacity and set alerts on SYN_RECV count.",
+          "explanation": "A SYN flood exhausts the listener's backlog of half-open connections. Host tuning buys time, but upstream filtering or handshake-terminating devices remove the load.",
+          "source": {
+            "title": "RFC 4987 - TCP SYN Flooding Attacks and Common Mitigations",
+            "url": "https://www.rfc-editor.org/rfc/rfc4987.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "net-dns",
+      "title": "DNS in depth",
+      "lesson": {
+        "body": "A client application asks a stub resolver, which relies on a recursive resolver to do the full work. The recursive resolver follows referrals (iterative resolution) from the root to the top-level domain to the authoritative servers for the zone, and caches what it learns. Authoritative servers answer from the zone's own data and set the AA flag.\n\nA parent zone delegates to a child zone with NS records. If a name server's own name sits below the zone cut, the parent also hands out glue address records in the referral, otherwise the resolver could not find the server.\n\nEvery record set carries a TTL, the maximum time a cache may keep it. Negative answers are cached too: NXDOMAIN means the name does not exist, while NODATA means the name exists but has no record of the requested type. The negative caching time comes from the zone's SOA record: the lower of the SOA TTL and its MINIMUM field (redefined by RFC 2308).\n\nA CNAME makes its owner name an alias of another name, and RFC 1034 says no other data should exist at a node that has a CNAME. The zone apex always holds SOA and NS records, so a CNAME cannot sit there. Amazon Route 53 alias records solve this for AWS targets such as CloudFront, load balancers and S3 website endpoints, and Azure DNS has alias record sets for similar Azure targets.\n\nOriginally DNS messages over UDP were limited to 512 octets. A longer answer is cut short and the TC bit is set. Extension mechanisms for DNS (EDNS) allow larger messages. Split DNS means authoritative servers give different answers depending on who asks.",
+        "keyPoints": [
+          "Stub resolver asks a recursive resolver, which walks referrals from the root down and caches results.",
+          "TTL is the maximum time a cache may keep a record, so lower it before a planned change.",
+          "NXDOMAIN means the name does not exist, NODATA means it exists without that record type.",
+          "A CNAME cannot coexist with other data, so it cannot be at the zone apex.",
+          "Route 53 alias records (Azure DNS alias record sets) work at the apex for supported targets.",
+          "Glue records let a resolver reach name servers that live inside the zone they serve."
+        ]
+      },
+      "sources": [
+        {
+          "title": "RFC 8499 - DNS Terminology",
+          "url": "https://www.rfc-editor.org/rfc/rfc8499.html"
+        },
+        {
+          "title": "RFC 1034 - Domain Names, Concepts and Facilities",
+          "url": "https://www.rfc-editor.org/rfc/rfc1034.html"
+        },
+        {
+          "title": "RFC 1035 - Domain Names, Implementation and Specification",
+          "url": "https://www.rfc-editor.org/rfc/rfc1035.html"
+        },
+        {
+          "title": "RFC 2308 - Negative Caching of DNS Queries (DNS NCACHE)",
+          "url": "https://www.rfc-editor.org/rfc/rfc2308.html"
+        },
+        {
+          "title": "Amazon Route 53 - Choosing between alias and non-alias records",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html"
+        },
+        {
+          "title": "Azure DNS alias records overview",
+          "url": "https://learn.microsoft.com/en-us/azure/dns/dns-alias"
+        }
+      ],
+      "questions": [
+        {
+          "id": "net-dns-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What is the role of a stub resolver?",
+          "options": [
+            "It stores the authoritative records for a zone and answers queries about it",
+            "It copies zone data from a primary server to secondary servers",
+            "It asks a recursive resolver to do the full lookup",
+            "It walks referrals from the root servers on its own, then caches the result"
+          ],
+          "answer": 2,
+          "explanation": "A stub resolver is the simple client-side resolver. It sends the question to a recursive resolver, which chases referrals and caches answers.",
+          "source": {
+            "title": "RFC 8499 section 6 - DNS Servers and Clients",
+            "url": "https://www.rfc-editor.org/rfc/rfc8499.html#section-6"
+          }
+        },
+        {
+          "id": "net-dns-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Why can you not create a CNAME record for example.com itself (the zone apex)?",
+          "options": [
+            "A CNAME cannot coexist with other records, and the apex has SOA and NS",
+            "CNAME records can only point to names that sit inside the same zone",
+            "The apex must resolve directly to an IP address, so only A and AAAA are allowed",
+            "The parent zone would then be unable to publish glue records for the domain"
+          ],
+          "answer": 0,
+          "explanation": "RFC 1034 says no other data should be present at a node with a CNAME. The apex always has the SOA and NS records, so a CNAME there is not allowed.",
+          "source": {
+            "title": "RFC 1034 section 3.6.2 - Aliases and canonical names",
+            "url": "https://www.rfc-editor.org/rfc/rfc1034.html#section-3.6.2"
+          }
+        },
+        {
+          "id": "net-dns-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A query for the AAAA record of a name returns NOERROR with an empty answer section. What does this mean?",
+          "options": [
+            "The name does not exist (NXDOMAIN)",
+            "The name exists but has no AAAA record (NODATA)",
+            "The server is not authoritative and the query failed",
+            "The response was truncated and must be retried over TCP"
+          ],
+          "answer": 1,
+          "explanation": "NODATA is inferred from NOERROR plus an empty answer: the name exists for the class but has no record of the requested type. NXDOMAIN is a separate response code for a name that does not exist.",
+          "source": {
+            "title": "RFC 8499 section 3 - DNS Response Codes",
+            "url": "https://www.rfc-editor.org/rfc/rfc8499.html#section-3"
+          }
+        },
+        {
+          "id": "net-dns-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A resolver has just cached an NXDOMAIN answer. Which value controls how long that negative result may be cached?",
+          "options": [
+            "The TTL of the parent zone's NS records for the domain",
+            "A fixed one-hour cap defined by the DNS protocol for every negative answer",
+            "The TTL of the last positive answer that was cached for that name",
+            "The lower of the zone's SOA TTL and SOA MINIMUM (RFC 2308)"
+          ],
+          "answer": 3,
+          "explanation": "Authoritative negative answers carry the zone's SOA, and the negative caching time is the lower of the SOA TTL and its MINIMUM field. RFC 8499 notes that RFC 2308 redefined MINIMUM for this purpose.",
+          "source": {
+            "title": "RFC 2308 section 5 - Caching Negative Answers",
+            "url": "https://www.rfc-editor.org/rfc/rfc2308.html#section-5"
+          }
+        },
+        {
+          "id": "net-dns-05",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "You must move a production hostname to a new IP address with minimal user impact. The A record currently has a TTL of 86400 seconds. What is your plan?",
+          "modelAnswer": "1) The TTL is the maximum time caches may keep the record, so a change would take up to a day to reach everyone. 2) At least one old-TTL period before the cutover, lower the TTL (for example to 60 or 300 seconds) and wait for the old cached copies to expire. 3) Bring the new target up and test it directly. 4) Change the A record and watch traffic move on both old and new targets. 5) Keep the old target running until traffic drains, then raise the TTL again. 6) If the name did not exist before, remember negative answers are cached per the SOA, so a newly created name can still appear missing for a while.",
+          "explanation": "Caches may hold a record for up to its TTL, so you lower the TTL ahead of time and wait for the old value to age out before switching.",
+          "source": {
+            "title": "RFC 8499 section 5 - Resource Records (TTL)",
+            "url": "https://www.rfc-editor.org/rfc/rfc8499.html#section-5"
+          }
+        },
+        {
+          "id": "net-dns-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "The business wants example.com (no www) to serve the site hosted behind a CloudFront distribution. Your DNS provider rejects a CNAME at the apex. How do you solve it on AWS, and what is the Azure equivalent?",
+          "modelAnswer": "1) Explain why: a CNAME cannot coexist with the SOA and NS records at the apex, so it is not supported. 2) In Route 53 create an alias record (type A, plus AAAA if IPv6 is enabled) at the apex that targets the CloudFront distribution. Route 53 answers with the current IP addresses, so it follows changes by itself. 3) Note the differences from a CNAME: alias queries to AWS resources are not charged, the TTL cannot be set for alias targets that are AWS resources, and the alias only answers queries of its own record type. 4) Azure equivalent: Azure DNS alias record sets, which can sit at the apex and point to resources such as Front Door, CDN endpoints, public IPs or Traffic Manager profiles. 5) Optionally redirect or alias www to the same target.",
+          "explanation": "Alias records are a provider extension that behaves like a CNAME to the client but is resolved on the provider's side, which makes apex usage possible.",
+          "source": {
+            "title": "Amazon Route 53 - Choosing between alias and non-alias records",
+            "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html"
+          }
+        },
+        {
+          "id": "net-dns-07",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "The zone example.org delegates to the name server ns1.example.org. Why does the parent zone also publish a glue record for ns1.example.org?",
+          "options": [
+            "To save the resolver one extra query, as an optimisation for any name server",
+            "Finding ns1.example.org needs example.org, which needs ns1: a loop",
+            "To let DNSSEC validate the delegation without querying the child zone",
+            "To tell resolvers what TTL the child zone uses for its own records"
+          ],
+          "answer": 1,
+          "explanation": "When a name server's name is inside the zone it serves, resolving that name requires the zone itself. Glue address records in the referral supply the IP address and avoid the loop.",
+          "source": {
+            "title": "RFC 8499 section 7 - Zones (glue records)",
+            "url": "https://www.rfc-editor.org/rfc/rfc8499.html#section-7"
+          }
+        },
+        {
+          "id": "net-dns-08",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A DNS response sent over UDP has the TC bit set. What does it indicate?",
+          "options": [
+            "The response is cached data rather than authoritative data",
+            "The server supports recursion and will pursue the query for the client",
+            "The message was cut short to fit the transport's size limit",
+            "The queried name is an alias that was not followed"
+          ],
+          "answer": 2,
+          "explanation": "The TC (truncation) bit means the message was cut short because it exceeded the length allowed on the channel. The original UDP limit was 512 octets, which is one reason EDNS and TCP transport matter.",
+          "source": {
+            "title": "RFC 1035 section 4.1.1 and 4.2.1 - Header flags and UDP usage",
+            "url": "https://www.rfc-editor.org/rfc/rfc1035.html#section-4.2.1"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "net-http",
+      "title": "HTTP/1.1, HTTP/2 and HTTP/3",
+      "lesson": {
+        "body": "HTTP/1.1 (RFC 9112) keeps connections open by default, so several request and response exchanges can share one TCP connection. Clients may pipeline requests, but the server must return responses in request order, so one slow response blocks the ones behind it. Clients therefore open several parallel connections, which costs server resources. Every HTTP/1.1 request must carry a Host header, and a body is framed by Content-Length or chunked transfer coding.\n\nHTTP/2 (RFC 9113) sends many concurrent exchanges as separate streams over one connection. Binary frames from different streams are interleaved, headers are compressed with HPACK, and flow control works per stream and per connection. Over TLS it is selected with the ALPN identifier h2. The original priority scheme is deprecated. Because everything shares one TCP connection, a lost packet can still stall every stream (TCP head-of-line blocking), which HTTP/2 does not solve.\n\nHTTP/3 (RFC 9114) maps HTTP onto QUIC, which runs over UDP. Each request uses its own QUIC stream, so loss on one stream stalls only that stream. QUIC integrates TLS 1.3, and HPACK is replaced by QPACK because HPACK assumes in-order delivery. A client can learn about HTTP/3 through an Alt-Svc header and selects it with the ALPN identifier h3. If UDP is blocked, clients should fall back to TCP-based HTTP.\n\nIn practice, expect HTTP/2 or HTTP/3 between clients and edge services, and know how to check which version a request used when debugging.",
+        "keyPoints": [
+          "HTTP/1.1 reuses connections by default, but responses must come back in request order.",
+          "HTTP/2 multiplexes streams as binary frames on one connection and compresses headers with HPACK.",
+          "HTTP/2 still suffers TCP head-of-line blocking when a packet is lost.",
+          "HTTP/3 runs over QUIC (UDP) with per-stream loss recovery and integrated TLS 1.3.",
+          "Clients learn about HTTP/3 through Alt-Svc and fall back to TCP when UDP is blocked.",
+          "Every HTTP/1.1 request must carry a Host header."
+        ]
+      },
+      "sources": [
+        {
+          "title": "RFC 9112 - HTTP/1.1",
+          "url": "https://www.rfc-editor.org/rfc/rfc9112.html"
+        },
+        {
+          "title": "RFC 9113 - HTTP/2",
+          "url": "https://www.rfc-editor.org/rfc/rfc9113.html"
+        },
+        {
+          "title": "RFC 9114 - HTTP/3",
+          "url": "https://www.rfc-editor.org/rfc/rfc9114.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "net-http-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "How does HTTP/2 let many requests share a single connection?",
+          "options": [
+            "It interleaves binary frames from independent streams",
+            "It opens one TCP connection per request and reuses none of them",
+            "It requires the server to answer in order, as with HTTP/1.1 pipelining",
+            "It moves HTTP over UDP using QUIC streams"
+          ],
+          "answer": 0,
+          "explanation": "HTTP/2 splits each exchange into a stream of binary frames and interleaves frames from many streams on one connection. Answering in order is the HTTP/1.1 pipelining limit, and UDP is HTTP/3 territory.",
+          "source": {
+            "title": "RFC 9113 section 5 - Streams and Multiplexing",
+            "url": "https://www.rfc-editor.org/rfc/rfc9113.html#section-5"
+          }
+        },
+        {
+          "id": "net-http-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which transport does HTTP/3 use?",
+          "options": [
+            "TCP with TLS 1.3",
+            "SCTP",
+            "QUIC, which runs over UDP",
+            "TCP with TCP Fast Open and TLS 1.3"
+          ],
+          "answer": 2,
+          "explanation": "HTTP/3 maps HTTP semantics onto QUIC, and QUIC runs on UDP. Clients should fall back to TCP-based HTTP versions if UDP is blocked.",
+          "source": {
+            "title": "RFC 9114 section 3 - Connection Setup and Management",
+            "url": "https://www.rfc-editor.org/rfc/rfc9114.html#section-3"
+          }
+        },
+        {
+          "id": "net-http-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Why does HTTP/1.1 pipelining not fix head-of-line blocking?",
+          "options": [
+            "RFC 9112 forbids clients from pipelining requests",
+            "Responses must come back in request order",
+            "Each pipelined request needs its own TCP connection to be accepted",
+            "Pipelined requests cannot use persistent connections"
+          ],
+          "answer": 1,
+          "explanation": "A client may send several requests without waiting, but the server must send the responses in request order. A slow first response therefore blocks the later ones, which is why clients use several connections instead.",
+          "source": {
+            "title": "RFC 9112 section 9.3.2 - Pipelining",
+            "url": "https://www.rfc-editor.org/rfc/rfc9112.html#section-9.3.2"
+          }
+        },
+        {
+          "id": "net-http-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A client sends an HTTP/1.1 request without a Host header. What should a compliant server do?",
+          "options": [
+            "Respond with 400 (Bad Request)",
+            "Respond with 404 (Not Found)",
+            "Use the first virtual host it has configured",
+            "Upgrade the connection to HTTP/2"
+          ],
+          "answer": 0,
+          "explanation": "RFC 9112 requires the Host header in every HTTP/1.1 request, and a server must answer 400 if it is missing, repeated or invalid. This is what makes name-based virtual hosting reliable.",
+          "source": {
+            "title": "RFC 9112 section 3.2 - Request Target",
+            "url": "https://www.rfc-editor.org/rfc/rfc9112.html#section-3.2"
+          }
+        },
+        {
+          "id": "net-http-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A mobile client on a lossy network uses HTTP/2. One lost packet makes all in-flight downloads on that connection stall. Why?",
+          "options": [
+            "HTTP/2 allows only one active stream at a time on a lossy link",
+            "HPACK must be reset after every lost packet",
+            "The server stops sending on every stream until a WINDOW_UPDATE frame arrives for each one",
+            "All streams share one TCP connection, and a gap stalls delivery of every stream"
+          ],
+          "answer": 3,
+          "explanation": "RFC 9113 states that TCP-level head-of-line blocking is not solved by HTTP/2. HTTP/3 over QUIC avoids it because loss only stalls the affected stream.",
+          "source": {
+            "title": "RFC 9113 section 1 - Introduction",
+            "url": "https://www.rfc-editor.org/rfc/rfc9113.html#section-1"
+          }
+        },
+        {
+          "id": "net-http-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "You enabled HTTP/3 on your CDN or load balancer, but some corporate users still show HTTP/2 or HTTP/1.1 in their browser tools, and the site seems no faster for them. How do you investigate?",
+          "modelAnswer": "1) Remember how HTTP/3 is discovered: unless it already knows HTTP/3 is available, a client first connects over TCP-based HTTP (HTTP/2 or HTTP/1.1), learns of the HTTP/3 endpoint from an Alt-Svc header, then tries QUIC. So with Alt-Svc discovery the first visit is over TCP. 2) Check that the response carries Alt-Svc and that UDP traffic to the advertised endpoint (any UDP port can be advertised) is allowed by the edge firewall or security group. 3) Suspect the user's network: some networks block UDP, and RFC 9114 says clients should then fall back to TCP-based HTTP, which is the working behaviour you see. 4) Compare protocol version in logs or browser network tools for users inside and outside the corporate network. 5) Decide: fallback is fine and safe, so do not remove HTTP/2; if needed ask the network team to allow QUIC.",
+          "explanation": "HTTP/3 is an opportunistic upgrade. Fallback to TCP-based HTTP is by design, so the fix is usually network policy, not the server.",
+          "source": {
+            "title": "RFC 9114 sections 3.1 and 3.1.1 - Discovering an HTTP/3 Endpoint, HTTP Alternative Services",
+            "url": "https://www.rfc-editor.org/rfc/rfc9114.html#section-3.1.1"
+          }
+        },
+        {
+          "id": "net-http-07",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "Why did HTTP/3 replace HPACK with QPACK?",
+          "options": [
+            "HPACK does not support multiple concurrent streams on one connection",
+            "HPACK cannot compress header fields that are larger than one UDP datagram",
+            "QPACK encrypts headers, which HPACK leaves in clear text on the wire",
+            "HPACK needs in-order delivery, which QUIC lacks across streams"
+          ],
+          "answer": 3,
+          "explanation": "HPACK relies on frames arriving in order. QUIC delivers streams independently, so QPACK sends table updates on separate unidirectional streams and lets field sections reference the table without changing it.",
+          "source": {
+            "title": "RFC 9114 section 2 - HTTP/3 Protocol Overview",
+            "url": "https://www.rfc-editor.org/rfc/rfc9114.html#section-2"
+          }
+        },
+        {
+          "id": "net-http-08",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A request arrives at your proxy with both a Content-Length header and Transfer-Encoding: chunked. What does RFC 9112 say about it?",
+          "options": [
+            "Content-Length wins, and Transfer-Encoding is ignored for this message",
+            "Transfer-Encoding overrides Content-Length, and it should be treated as an error",
+            "The proxy should forward it unchanged and let the origin server decide which one of them to use",
+            "Content-Length is used only if the two framings disagree about the body size"
+          ],
+          "answer": 1,
+          "explanation": "Senders must not send both. If both arrive, Transfer-Encoding overrides Content-Length, the message might indicate request smuggling and should be handled as an error, and an intermediary that forwards the message must remove Content-Length first.",
+          "source": {
+            "title": "RFC 9112 sections 6.2 and 6.3 - Content-Length and Message Body Length",
+            "url": "https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "net-tls",
+      "title": "TLS handshake and certificates",
+      "lesson": {
+        "body": "In TLS 1.3 (RFC 8446) the client and server agree on keys and authenticate the server in one round trip. The client sends a ClientHello with its supported versions, cipher choices and a key_share, which is its Diffie-Hellman public value. The server replies with a ServerHello that picks the parameters and carries its own key share. Both sides can now derive keys, and every later handshake message is encrypted.\n\nThe server then sends EncryptedExtensions, its Certificate, a CertificateVerify and Finished. The Certificate message holds a chain: the server's own certificate must come first and each following certificate should certify the one before it. CertificateVerify is a signature over the handshake made with the private key that matches that certificate, which proves the server holds the key. Finished is a MAC that confirms the keys. Clients send the server_name extension (SNI) so a server hosting many names can pick the right certificate.\n\nThe client validates the chain with the RFC 5280 path rules. Every certificate needs a valid signature, must be inside its validity period, must not be revoked, and must name the previous certificate's subject as its issuer. CA certificates must carry basicConstraints with cA set. The path ends at a trust anchor the client already holds; it is supplied out of band, not by the server. A DNS name in a certificate is stored in the subjectAltName dNSName field.\n\nTLS 1.3 removed static RSA and static Diffie-Hellman, so every public-key exchange gives forward secrecy. Resumption uses a pre-shared key from a NewSessionTicket. Optional 0-RTT early data saves a round trip but has no forward secrecy and no replay guarantee across connections.",
+        "keyPoints": [
+          "TLS 1.3 full handshake takes one round trip, and everything after ServerHello is encrypted.",
+          "CertificateVerify is a signature proving the server holds the private key; Finished confirms the keys.",
+          "The server sends its certificate first, then the intermediates; the trust anchor comes from the client.",
+          "Path validation checks signature, validity period, revocation, issuer chaining and basicConstraints for every certificate.",
+          "SNI (server_name) lets one server choose among many certificates.",
+          "0-RTT data has no forward secrecy and can be replayed, so use it only for safe requests."
+        ]
+      },
+      "sources": [
+        {
+          "title": "RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3",
+          "url": "https://www.rfc-editor.org/rfc/rfc8446.html"
+        },
+        {
+          "title": "RFC 5280: Internet X.509 Public Key Infrastructure Certificate and CRL Profile",
+          "url": "https://www.rfc-editor.org/rfc/rfc5280.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "net-tls-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "One server and one IP address host www.example.com and shop.example.org over HTTPS, each with its own certificate. Which part of the TLS handshake lets the server choose the right certificate?",
+          "options": [
+            "The cipher suite list in the ClientHello",
+            "The Finished message sent by the client",
+            "The server_name extension sent by the client",
+            "The HelloRetryRequest sent by the server"
+          ],
+          "answer": 2,
+          "explanation": "RFC 8446 says the server_name extension is used, along with certificate_authorities, to guide certificate selection, so clients send it when applicable. The cipher list negotiates algorithms, Finished confirms the handshake, and HelloRetryRequest asks the client to retry with different parameters, such as a key share.",
+          "source": {
+            "title": "RFC 8446, section 4.4.2.2: Server Certificate Selection",
+            "url": "https://www.rfc-editor.org/rfc/rfc8446.html#section-4.4.2.2"
+          }
+        },
+        {
+          "id": "net-tls-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Why does every public-key key exchange in TLS 1.3 give forward secrecy, unlike some TLS 1.2 configurations?",
+          "options": [
+            "Session tickets now expire after a single use, so no key is ever reused",
+            "Static RSA and static Diffie-Hellman key exchange were removed",
+            "All certificates must now use elliptic curve keys instead of RSA keys",
+            "Cipher suites that use CBC mode were removed, and that is what makes every key exchange forward secret"
+          ],
+          "answer": 1,
+          "explanation": "RFC 8446 section 1.2 lists the removal of static RSA and static Diffie-Hellman as the reason all public-key exchanges provide forward secrecy. Compression was also removed from TLS 1.3, and the other options are not what provides forward secrecy. Removing legacy symmetric ciphers so that only AEAD ciphers remain is also real (section 1.2), but AEAD concerns record encryption, not key exchange.",
+          "source": {
+            "title": "RFC 8446, section 1.2: Major Differences from TLS 1.2",
+            "url": "https://www.rfc-editor.org/rfc/rfc8446.html#section-1.2"
+          }
+        },
+        {
+          "id": "net-tls-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A server sends its leaf certificate and one intermediate. The leaf is valid for another year, but the intermediate's notAfter date passed yesterday. The trust anchor is valid. What does a standards-following client do?",
+          "options": [
+            "Reject the chain, because every certificate in the path must be valid now",
+            "Accept it, because only the leaf certificate expiry date matters to clients",
+            "Accept it, because the valid trust anchor vouches for the whole path below it",
+            "Accept it but show a warning until the leaf certificate also expires later"
+          ],
+          "answer": 0,
+          "explanation": "RFC 5280 section 6.1 requires every certificate in the path to be valid at the time in question, and step (a)(2) checks that the validity period includes the current time. An expired intermediate breaks the path even when the leaf is fine.",
+          "source": {
+            "title": "RFC 5280, section 6.1: Basic Path Validation",
+            "url": "https://www.rfc-editor.org/rfc/rfc5280.html#section-6.1"
+          }
+        },
+        {
+          "id": "net-tls-04",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A team wants to enable TLS 1.3 0-RTT early data on an API to cut latency. Which statement about the risk is correct?",
+          "options": [
+            "0-RTT data is sent unencrypted, so it must never carry credentials",
+            "0-RTT works only when the client presents a client certificate",
+            "0-RTT data is safe to retry because every connection uses a fresh key",
+            "0-RTT data has no forward secrecy and can be replayed across connections"
+          ],
+          "answer": 3,
+          "explanation": "RFC 8446 section 2.3 says 0-RTT data is encrypted only under PSK-derived keys, so it lacks forward secrecy, and there are no non-replay guarantees across connections because the data does not depend on the ServerHello. It is encrypted, needs no client certificate, and servers should limit replays themselves (section 8). Non-idempotent requests are the danger.",
+          "source": {
+            "title": "RFC 8446, section 2.3: 0-RTT Data",
+            "url": "https://www.rfc-editor.org/rfc/rfc8446.html#section-2.3"
+          }
+        },
+        {
+          "id": "net-tls-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "After a certificate renewal, some clients (certain mobile apps and a Java service) report 'unable to verify the first certificate' for api.example.com, while most browsers work fine. How do you diagnose and fix it?",
+          "modelAnswer": "1) Reproduce from a failing client network and inspect the certificate chain the server actually sends, using a TLS client tool that lists the presented certificates. 2) Check the chain order and content: the server's own certificate must come first, and each following certificate should certify the one before it (RFC 8446, section 4.4.2). Look for a missing intermediate or one in the wrong order. 3) Remember how validation works: the client builds a path from the leaf to a trust anchor it already holds (RFC 5280, section 6.1). The trust anchor is supplied to the client out of band, so the server should send every intermediate below it. 4) Fix by deploying the full chain file (leaf plus all intermediates) on the server or load balancer, then retest with the failing clients. 5) Also check that no certificate in the chain has expired, and add monitoring that validates the served chain, not just the leaf expiry date.",
+          "explanation": "A missing intermediate can leave a client unable to build a path to its trust anchor. The server should send the chain below the trust anchor.",
+          "source": {
+            "title": "RFC 8446, section 4.4.2: Certificate",
+            "url": "https://www.rfc-editor.org/rfc/rfc8446.html#section-4.4.2"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "net-lb",
+      "title": "L4 versus L7 load balancing",
+      "lesson": {
+        "body": "A layer 4 load balancer decides where to send traffic using connection information: protocol, source and destination IP and port. A layer 7 load balancer reads the application request, so it can route on content such as the URL path or host header.\n\nOn AWS, the Network Load Balancer (NLB) works at layer 4. It handles TCP, UDP, TLS and QUIC, can handle millions of requests per second, and gives each enabled Availability Zone a static IP address, with an optional Elastic IP per subnet. For TCP it picks a target with a flow hash of the protocol, addresses, ports and TCP sequence number, and each TCP connection stays on one target for its life. For IP-type TCP and TLS target groups, client IP preservation is off by default, so targets see the load balancer's private IP; you can turn preservation on or use proxy protocol v2.\n\nThe Application Load Balancer (ALB) works at layer 7. It evaluates listener rules in priority order, and each rule has conditions and actions. Conditions can match path, host, HTTP headers and methods, query parameters and source IP. Actions can forward to a target group, redirect, or return a fixed response. Targets can be instances, IP addresses or Lambda functions, and AWS WAF can be attached. An HTTPS listener uses certificates, for example from ACM, to terminate client connections. Because the ALB sits between client and server, it adds an X-Forwarded-For header so the application can see the client IP.\n\nAzure maps closely: Load Balancer is a layer 4 service, and Application Gateway is a layer 7 proxy load balancer. An NLB can also forward to an ALB as a target, which combines static IPs with layer 7 routing.",
+        "keyPoints": [
+          "Layer 4 balances connections by IP, port and protocol; layer 7 balances requests using content such as host, path and headers.",
+          "NLB (Azure Load Balancer) is layer 4, with static IPs per Availability Zone and an optional Elastic IP per subnet.",
+          "ALB (Azure Application Gateway) is layer 7, with host, path and header routing, redirects, WAF and Lambda targets.",
+          "Behind an ALB, read the client IP from X-Forwarded-For; behind an NLB, use client IP preservation or proxy protocol v2.",
+          "An NLB can target an ALB, which gives you static IPs plus layer 7 routing."
+        ]
+      },
+      "sources": [
+        {
+          "title": "What is an Application Load Balancer?",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+        },
+        {
+          "title": "What is a Network Load Balancer?",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html"
+        },
+        {
+          "title": "Edit target group attributes for your Network Load Balancer",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html"
+        },
+        {
+          "title": "HTTP headers and Application Load Balancers",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html"
+        },
+        {
+          "title": "Load Balancing Options - Azure Architecture Center",
+          "url": "https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/load-balancing-overview"
+        }
+      ],
+      "questions": [
+        {
+          "id": "net-lb-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You want one AWS load balancer to send /api requests to one service and /shop requests to another. Which option supports this?",
+          "options": [
+            "An Application Load Balancer with path conditions on listener rules",
+            "A Network Load Balancer, which hashes the URL path to pick a target group",
+            "A Network Load Balancer with a TLS listener that reads the path once decrypted",
+            "A Classic Load Balancer with two listeners that share the same port number"
+          ],
+          "answer": 0,
+          "explanation": "The ALB works at layer 7 and its listener rules can route on path conditions. The NLB selects targets with a flow hash of protocol, addresses and ports, not request content. The ALB guide lists path conditions as an improvement over the Classic Load Balancer.",
+          "source": {
+            "title": "What is an Application Load Balancer?",
+            "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+          }
+        },
+        {
+          "id": "net-lb-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which Azure services are the closest equivalents of the AWS Network Load Balancer and Application Load Balancer, in that order?",
+          "options": [
+            "Application Gateway and Load Balancer",
+            "Traffic Manager and Front Door",
+            "Load Balancer and Application Gateway",
+            "Load Balancer and Traffic Manager"
+          ],
+          "answer": 2,
+          "explanation": "Azure Load Balancer is a layer 4 service for TCP and UDP, and Application Gateway is a layer 7 proxy load balancer with routing, TLS offload and WAF. Traffic Manager is DNS-based, and Front Door is a global layer 7 service, so they are not direct equivalents.",
+          "source": {
+            "title": "Load Balancing Options - Azure Architecture Center",
+            "url": "https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/load-balancing-overview"
+          }
+        },
+        {
+          "id": "net-lb-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "The web servers behind an Application Load Balancer only log the load balancer's IP address. Where does the ALB put the original client address so the application can log it?",
+          "options": [
+            "In the X-Forwarded-Proto header",
+            "In the X-Forwarded-For header, appended by default",
+            "In the X-Forwarded-Port header",
+            "Nowhere; the original client address is lost behind an Application Load Balancer"
+          ],
+          "answer": 1,
+          "explanation": "The ALB stores the client IP in X-Forwarded-For and by default appends it to any existing header. X-Forwarded-Proto holds the client-side protocol and X-Forwarded-Port the destination port the client used. AWS also warns to trust only entries added by systems you control.",
+          "source": {
+            "title": "HTTP headers and Application Load Balancers",
+            "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html"
+          }
+        },
+        {
+          "id": "net-lb-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A TCP service is registered with a Network Load Balancer using IP-type targets. The application logs show the load balancer's private IP as the source of every connection. What is the most appropriate fix if the client IP is required?",
+          "options": [
+            "Switch the listener to TLS so the NLB adds an X-Forwarded-For header for the client",
+            "Turn off cross-zone load balancing so that each node keeps the original client address",
+            "Enable client IP preservation (same or peered VPC) or use proxy protocol v2",
+            "Replace the NLB with an Application Load Balancer, because an NLB cannot expose client IPs"
+          ],
+          "answer": 2,
+          "explanation": "For IP-type TCP and TLS target groups, client IP preservation is disabled by default, so targets see the load balancer node IPs. You can enable preservation when the targets are in the same or a peered VPC, or enable proxy protocol v2 and read the client address from the header. Cross-zone setting does not affect the source IP, and an NLB can expose it.",
+          "source": {
+            "title": "Edit target group attributes for your Network Load Balancer",
+            "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html"
+          }
+        },
+        {
+          "id": "net-lb-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "You are asked to expose a public HTTPS web API with several microservices (routed by hostname and path) and also a custom TCP protocol service. A partner insists on allowlisting fixed IP addresses for the whole platform. Which load balancers do you choose on AWS, and how do you handle the client IP?",
+          "modelAnswer": "1) Use an Application Load Balancer for the HTTPS microservices and a Network Load Balancer for the custom TCP service. The ALB works at layer 7, so host and path conditions route to separate target groups, it can terminate TLS with ACM certificates, and AWS WAF can be attached. The NLB works at layer 4 and handles TCP, UDP, TLS and QUIC. 2) For the fixed IPs, the NLB gives each enabled Availability Zone a static IP, and an internet-facing NLB allows one Elastic IP per subnet, so give the partner those addresses. If the HTTPS API also needs fixed IPs, register the ALB as a target of the NLB: the NLB supplies static addresses and the ALB supplies layer 7 routing. 3) Client IP: the ALB adds X-Forwarded-For, which the app should read, trusting only entries added by systems you control and secure. With an NLB in front of an ALB, the NLB preserves the client IP to the ALB, which appends it to X-Forwarded-For. For the TCP service, use client IP preservation or proxy protocol v2. 4) The Azure equivalents are Load Balancer and Application Gateway.",
+          "explanation": "The answer matches each requirement to the layer that satisfies it, and uses documented features: ALB for content routing, NLB for static IPs, and an ALB-type target group to combine them.",
+          "source": {
+            "title": "Edit target group attributes for your Network Load Balancer",
+            "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "net-vpc",
+      "title": "CIDR, NAT and VPC design",
+      "lesson": {
+        "body": "CIDR notation writes a network as an address plus a prefix length, such as 10.0.0.0/16. The length is the number of leading bits that identify the network. Routers forward on the longest matching prefix, so a more specific route always wins over a broader one such as the default route 0.0.0.0/0.\n\nRFC 1918 sets aside three private blocks: 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16. They are not routed across the public internet, so any organisation can reuse them. The catch is that two networks using overlapping ranges cannot be peered, so plan non-overlapping ranges before you build.\n\nAn AWS VPC takes an IPv4 CIDR block between /16 and /28. You cannot resize an existing block, but you can add secondary blocks. Subnets are carved out of the VPC range and must not overlap. AWS reserves the first four and the last address of every subnet, so a /24 gives 251 usable addresses. Azure's equivalent is the virtual network (VNet) with subnets.\n\nRoute tables decide where each subnet's traffic goes. A subnet whose route table sends 0.0.0.0/0 to an internet gateway is public. A subnet without that route is private, even if an instance in it has a public IP.\n\nFor outbound-only access from private subnets, a public NAT gateway sits in a public subnet with an Elastic IP, and the private route tables send 0.0.0.0/0 to it. NAT maps many private addresses and ports onto one public address, so connections must start from inside. A zonal NAT gateway lives in one Availability Zone, so use one per zone. A regional NAT gateway expands across zones instead. Azure NAT Gateway attaches straight to a subnet and needs no route table change.",
+        "keyPoints": [
+          "The prefix length in CIDR is the count of network bits, and routing uses the longest matching prefix.",
+          "RFC 1918 private blocks are 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16.",
+          "Overlapping CIDR blocks block VPC peering, so plan ranges centrally before building.",
+          "AWS reserves five addresses per subnet, so a /24 has 251 usable addresses.",
+          "A subnet is public only if its route table has a route to an internet gateway.",
+          "A NAT gateway gives private subnets outbound-only access, and a zonal one is a single-zone failure point."
+        ]
+      },
+      "sources": [
+        {
+          "title": "RFC 4632: Classless Inter-domain Routing (CIDR)",
+          "url": "https://www.rfc-editor.org/rfc/rfc4632"
+        },
+        {
+          "title": "RFC 1918: Address Allocation for Private Internets",
+          "url": "https://www.rfc-editor.org/rfc/rfc1918"
+        },
+        {
+          "title": "RFC 3022: Traditional IP Network Address Translator",
+          "url": "https://www.rfc-editor.org/rfc/rfc3022"
+        },
+        {
+          "title": "AWS VPC User Guide: VPC CIDR blocks",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html"
+        },
+        {
+          "title": "AWS VPC User Guide: Subnet CIDR blocks",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html"
+        },
+        {
+          "title": "AWS VPC User Guide: Enable internet access using an internet gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html"
+        },
+        {
+          "title": "AWS VPC User Guide: NAT gateway basics",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+        },
+        {
+          "title": "AWS VPC User Guide: Regional NAT gateways",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
+        },
+        {
+          "title": "Azure NAT Gateway overview",
+          "url": "https://learn.microsoft.com/en-us/azure/nat-gateway/nat-overview"
+        }
+      ],
+      "questions": [
+        {
+          "id": "net-vpc-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You create an AWS subnet with CIDR block 10.0.1.0/24. How many IP addresses can you assign to instances?",
+          "options": [
+            "254",
+            "256",
+            "251",
+            "252"
+          ],
+          "answer": 2,
+          "explanation": "A /24 holds 256 addresses. AWS reserves the first four addresses and the last address of every subnet (network address, VPC router, DNS, future use and broadcast), which leaves 251.",
+          "source": {
+            "title": "AWS VPC User Guide: Subnet CIDR blocks",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html"
+          }
+        },
+        {
+          "id": "net-vpc-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which of these is one of the three private IPv4 blocks defined in RFC 1918?",
+          "options": [
+            "172.16.0.0/12",
+            "172.32.0.0/12",
+            "100.64.0.0/10",
+            "192.0.2.0/24"
+          ],
+          "answer": 0,
+          "explanation": "RFC 1918 defines 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16. The range 100.64.0.0/10 is a different, non-RFC 1918 range, and the other two options lie outside the three private blocks.",
+          "source": {
+            "title": "RFC 1918: Address Allocation for Private Internets",
+            "url": "https://www.rfc-editor.org/rfc/rfc1918"
+          }
+        },
+        {
+          "id": "net-vpc-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A subnet route table has these routes: 10.0.0.0/16 to local, 172.31.0.0/16 to a VPC peering connection, and 0.0.0.0/0 to an internet gateway. Where does a packet for 172.31.4.9 go?",
+          "options": [
+            "To the internet gateway, because 0.0.0.0/0 covers every destination and is always checked first",
+            "To the VPC peering connection, because it is the most specific match",
+            "To the local route, because local routes always take priority over every other route in the table",
+            "It is dropped, because two routes match the destination and AWS cannot choose between them"
+          ],
+          "answer": 1,
+          "explanation": "Route selection uses the longest prefix match: the most specific route that matches the traffic is used. The /16 route to the peering connection is more specific than 0.0.0.0/0, so it is chosen. The address 172.31.4.9 is not inside the 10.0.0.0/16 local range, so the local route does not apply to it.",
+          "source": {
+            "title": "AWS VPC User Guide: How route priority works",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html"
+          }
+        },
+        {
+          "id": "net-vpc-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "In AWS, what makes a subnet a public subnet?",
+          "options": [
+            "Its instances have public IPv4 addresses",
+            "Its CIDR block is outside the RFC 1918 ranges",
+            "Its network ACL allows inbound traffic from 0.0.0.0/0",
+            "Its route table has a route to an internet gateway"
+          ],
+          "answer": 3,
+          "explanation": "AWS defines a public subnet by its route table: it has a route to an internet gateway. A subnet without that route is private, and instances in it cannot reach the internet even if they have public IP addresses. Public IPs, CIDR choice and ACLs do not define the term.",
+          "source": {
+            "title": "AWS VPC User Guide: Enable internet access using an internet gateway",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html"
+          }
+        },
+        {
+          "id": "net-vpc-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Hundreds of private hosts share one public IP through a NAPT device. How does the device tell their return traffic apart?",
+          "options": [
+            "It rewrites only the destination IP address of outgoing packets and remembers which host sent each one",
+            "It keeps a binding from each private address and port to the shared public address and an assigned port",
+            "It assigns each host its own public address from a pool and matches replies by destination IP alone",
+            "It matches replies by the remote server's IP address alone"
+          ],
+          "answer": 1,
+          "explanation": "NAPT maps a private address and TCP or UDP port to the global address and an assigned port. Replies are matched to that binding and rewritten back to the original host. Because the binding is created by an outgoing session, unsolicited inbound connections are not allowed unless a static mapping exists.",
+          "source": {
+            "title": "RFC 3022: Traditional IP Network Address Translator",
+            "url": "https://www.rfc-editor.org/rfc/rfc3022"
+          }
+        },
+        {
+          "id": "net-vpc-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "Instances in private subnets across three Availability Zones must download OS patches from the internet, but must not be reachable from it. Design the network path and say what happens if one Availability Zone fails.",
+          "modelAnswer": "1. In each zone, a public subnet routes 0.0.0.0/0 to the internet gateway and holds one public NAT gateway with an Elastic IP. 2. Each private subnet routes 0.0.0.0/0 to the NAT gateway in its own zone. 3. Instances can start connections out and replies are translated back, but nothing on the internet can start a connection in. 4. A zonal NAT gateway lives in one zone, so a single shared one would cut internet access for the other zones if its zone failed. One per zone avoids that. 5. A regional NAT gateway expands across zones and needs no public subnet. 6. Azure: a NAT Gateway attached to the subnets, with no route table change.",
+          "explanation": "AWS recommends one NAT gateway per Availability Zone with same-zone routing for resilience, because a zonal NAT gateway is implemented in a single zone. A regional NAT gateway is the newer option that removes the per-zone setup.",
+          "source": {
+            "title": "AWS VPC User Guide: NAT gateway basics",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+          }
+        },
+        {
+          "id": "net-vpc-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your company is about to create dozens of VPCs in several accounts and wants to connect them to each other and to on-premises. A team proposes giving every VPC 10.0.0.0/16 because it is a common example CIDR. What do you say, and how do you plan the address space?",
+          "modelAnswer": "1. Reject identical ranges. VPCs associated with the same Direct Connect gateway must not have overlapping CIDR blocks, and a CIDR block added to a peered VPC must not overlap a CIDR block of the peer VPC. 2. An existing VPC CIDR block cannot be resized, and the primary block cannot be disassociated, so a wrong choice is costly to undo. 3. AWS recommends choosing VPC CIDR blocks from the RFC 1918 private ranges. In practice, allocate non-overlapping ranges centrally, leaving room for growth and for on-premises ranges. 4. Stay within the /16 to /28 size limits for VPC blocks and avoid 172.17.0.0/16, which some AWS services use. 5. In practice, keep the plan in one shared place so that every team picks from it.",
+          "explanation": "AWS requires non-overlapping CIDR blocks for VPCs on the same Direct Connect gateway and for peered VPCs, and an existing VPC CIDR block cannot be resized. In practice, a central plan from RFC 1918 space avoids the problem.",
+          "source": {
+            "title": "AWS VPC User Guide: VPC CIDR blocks",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html"
+          }
+        },
+        {
+          "id": "net-vpc-08",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "VPC A is peered with VPC B, and VPC A is also peered with VPC C. Route tables in all three VPCs are correct. Can an instance in VPC B reach an instance in VPC C through VPC A?",
+          "options": [
+            "Yes, if VPC A has routes for both peer ranges",
+            "Yes, if the security groups in VPC B and VPC C allow each other's CIDR ranges",
+            "Yes, if the instance in VPC A is a NAT instance",
+            "No, because peering is not transitive"
+          ],
+          "answer": 3,
+          "explanation": "VPC peering is a one-to-one relationship and does not support transitive routing, so VPC A cannot act as a transit point. To connect B and C, create a peering connection between them directly or use a transit gateway.",
+          "source": {
+            "title": "How VPC peering connections work (AWS VPC Peering Guide)",
+            "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "net-url",
+      "title": "What happens when you type a URL",
+      "lesson": {
+        "body": "Typing a URL starts an ordered chain of steps.\n\n1. Parse. The browser splits the URL into scheme, host, optional port, path, query and fragment (RFC 3986). The fragment stays in the browser. The https scheme defaults to TCP port 443 and http to port 80 (RFC 9110). If the host is a known HSTS host, an http URL is rewritten to https before any request is sent (RFC 6797).\n\n2. DNS. A stub resolver asks a recursive resolver for the name. The recursive resolver answers from cache while the record's TTL allows. Otherwise it follows referrals from a root server to the TLD servers to the domain's authoritative servers, and returns an A record (an IPv4 address) or follows a CNAME alias (RFC 1034, RFC 1035).\n\n3. TCP. The client opens a connection with the SYN, SYN-ACK, ACK handshake (RFC 9293).\n\n4. TLS. In TLS 1.3 the client sends a ClientHello with a key share and the server name (SNI, RFC 6066). The server replies with a ServerHello that carries its own key share in plaintext. Every message after the ServerHello is encrypted, including the certificate and the Finished message. A full handshake costs one round trip (RFC 8446).\n\n5. HTTP. The client sends a request such as GET /path with a Host header, or :authority in HTTP/2 and HTTP/3. The status code says what happens next: 200 returns content, and a 3xx points to a new Location, so the chain starts again for that URL (RFC 9110).\n\nThis is the TCP plus TLS path. Each stage adds latency that you can measure separately.",
+        "keyPoints": [
+          "The fragment (after #) is handled by the browser and is not part of the request target.",
+          "DNS comes first: the resolver follows referrals from root to TLD to authoritative servers, and caches by TTL.",
+          "TCP needs one round trip for SYN, SYN-ACK, ACK before TLS can start.",
+          "TLS 1.3 needs one round trip for a full handshake, and SNI in the ClientHello names the host.",
+          "HTTP sends the host in the Host header (or :authority), and 3xx responses restart the chain.",
+          "HSTS makes the browser switch http to https before it sends anything."
+        ]
+      },
+      "sources": [
+        {
+          "title": "RFC 3986: Uniform Resource Identifier (URI) Generic Syntax",
+          "url": "https://www.rfc-editor.org/rfc/rfc3986"
+        },
+        {
+          "title": "RFC 6797: HTTP Strict Transport Security (HSTS)",
+          "url": "https://www.rfc-editor.org/rfc/rfc6797"
+        },
+        {
+          "title": "RFC 1034: Domain Names - Concepts and Facilities",
+          "url": "https://www.rfc-editor.org/rfc/rfc1034"
+        },
+        {
+          "title": "RFC 1035: Domain Names - Implementation and Specification",
+          "url": "https://www.rfc-editor.org/rfc/rfc1035"
+        },
+        {
+          "title": "RFC 9293: Transmission Control Protocol (TCP)",
+          "url": "https://www.rfc-editor.org/rfc/rfc9293"
+        },
+        {
+          "title": "RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3",
+          "url": "https://www.rfc-editor.org/rfc/rfc8446"
+        },
+        {
+          "title": "RFC 6066: TLS Extensions (Server Name Indication)",
+          "url": "https://www.rfc-editor.org/rfc/rfc6066"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110"
+        }
+      ],
+      "questions": [
+        {
+          "id": "net-url-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A browser loads https://example.com/docs?page=2#intro. Which part is handled by the browser itself and not used to build the request to the server?",
+          "options": [
+            "The path /docs",
+            "The query ?page=2",
+            "The fragment #intro",
+            "The host example.com"
+          ],
+          "answer": 2,
+          "explanation": "The fragment is separated from the rest of the URI before the URI is dereferenced, and it is interpreted by the user agent. The host is used for DNS, TLS and the Host header, and the path and query are part of the request target.",
+          "source": {
+            "title": "RFC 3986: Uniform Resource Identifier (URI) Generic Syntax",
+            "url": "https://www.rfc-editor.org/rfc/rfc3986"
+          }
+        },
+        {
+          "id": "net-url-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A recursive resolver has no cached answer for www.example.com. What does it do?",
+          "options": [
+            "It asks the web server at example.com directly, because the server knows its own address and answers any resolver",
+            "It follows referrals from a root server to the TLD servers to the domain's authoritative servers",
+            "It returns an error to the client, because only authoritative servers are allowed to answer for a name",
+            "It broadcasts the query on the local network until some host that knows the name replies"
+          ],
+          "answer": 1,
+          "explanation": "The resolver starts from the best servers it knows, usually the roots, and follows referrals down the tree until it reaches the zone's authoritative name servers. It caches the answer according to the record's TTL.",
+          "source": {
+            "title": "RFC 1034: Domain Names - Concepts and Facilities",
+            "url": "https://www.rfc-editor.org/rfc/rfc1034"
+          }
+        },
+        {
+          "id": "net-url-03",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What is the order of segments in the TCP three-way handshake, from client to server and back?",
+          "options": [
+            "SYN, ACK, SYN-ACK",
+            "SYN-ACK, SYN, ACK",
+            "SYN, ACK, ACK",
+            "SYN, SYN-ACK, ACK"
+          ],
+          "answer": 3,
+          "explanation": "The client sends a SYN with its initial sequence number. The server answers with a segment that carries both its own SYN and an ACK of the client's SYN. The client then sends an ACK of the server's SYN. The server's reply is one combined SYN-ACK segment, not a bare ACK.",
+          "source": {
+            "title": "RFC 9293: Transmission Control Protocol (TCP)",
+            "url": "https://www.rfc-editor.org/rfc/rfc9293"
+          }
+        },
+        {
+          "id": "net-url-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Why does a TLS client put the server name in the ClientHello (SNI)?",
+          "options": [
+            "So a server hosting several virtual servers on one IP address can pick the right one for the connection",
+            "So the server can encrypt the key exchange, which would otherwise be visible to observers on the network path",
+            "So the client can resume an existing TCP connection to the server and skip the three-way handshake later",
+            "So the browser can skip the DNS lookup on later requests, because the name is cached in the TLS session"
+          ],
+          "answer": 0,
+          "explanation": "TLS itself gave clients no way to say which host they wanted. The server_name extension lets a server that hosts many names on one IP address establish the secure connection for the right virtual server. It does not replace DNS and it is not what encrypts the key exchange.",
+          "source": {
+            "title": "RFC 6066: TLS Extensions (Server Name Indication)",
+            "url": "https://www.rfc-editor.org/rfc/rfc6066"
+          }
+        },
+        {
+          "id": "net-url-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "You must permanently move an API endpoint to a new URL, and clients that send POST must keep sending POST to the new location. Which status code is the correct choice?",
+          "options": [
+            "301 Moved Permanently",
+            "302 Found",
+            "308 Permanent Redirect",
+            "303 See Other"
+          ],
+          "answer": 2,
+          "explanation": "For 301 and 302, a user agent may change POST to GET when it follows the redirect. 308 is the permanent redirect that does not allow the method to change, and 307 is its temporary counterpart. 303 directs the client to fetch the new URI with GET or HEAD.",
+          "source": {
+            "title": "RFC 9110: HTTP Semantics, section 15.4 Redirection 3xx",
+            "url": "https://www.rfc-editor.org/rfc/rfc9110"
+          }
+        },
+        {
+          "id": "net-url-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A site previously sent a valid Strict-Transport-Security header over HTTPS. A user later types http://site.example in the address bar. What does a compliant browser do?",
+          "options": [
+            "It sends the HTTP request and waits for a 301 redirect",
+            "It rewrites the URL to https before making the request",
+            "It shows a warning page and lets the user choose",
+            "It tries https first and falls back to http if the TLS handshake fails"
+          ],
+          "answer": 1,
+          "explanation": "For a known HSTS host the browser converts http URIs to https before loading them, so no plain HTTP request leaves the machine. The policy is honored only while max-age has not expired, and it was accepted only because it arrived over a secure connection without errors.",
+          "source": {
+            "title": "RFC 6797: HTTP Strict Transport Security (HSTS)",
+            "url": "https://www.rfc-editor.org/rfc/rfc6797"
+          }
+        },
+        {
+          "id": "net-url-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Users in a new region say the first page load takes about a second before any HTML arrives, while the same page is fast for users near your servers. How do you find out which stage of the request is slow?",
+          "modelAnswer": "1. Measure each stage separately instead of guessing, for example with curl and its write-out timing variables. They are cumulative from the start: time_namelookup, time_connect, time_appconnect and time_starttransfer. 2. Subtract neighbouring values to get a rough picture. DNS is time_namelookup, TCP connect is time_connect minus time_namelookup, TLS is time_appconnect minus time_connect, and the remainder up to time_starttransfer is an approximation of server time, since it also includes the request and response travel and any pre-transfer steps. 3. If DNS is slow, check resolver caching and the TTL, and whether the authoritative servers are far from the region. 4. If TCP and TLS are slow, the likely cause is network distance, since each handshake needs round trips with the server, so look at placing endpoints closer to users. 5. If the last part is slow, suspect the server side, so look at the application and backend. 6. Run the test from the affected region, because the numbers from near the servers will hide the problem.",
+          "explanation": "Each stage of the URL chain has its own cost, and curl exposes cumulative timings for name lookup, TCP connect, TLS handshake and first byte. Subtracting adjacent values gives a rough view of the slow stage.",
+          "source": {
+            "title": "curl manual page: --write-out timing variables",
+            "url": "https://curl.se/docs/manpage.html"
+          }
+        },
+        {
+          "id": "net-url-08",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "Why must a server be careful before accepting TLS 1.3 0-RTT early data for a request such as POST /payments?",
+          "options": [
+            "Early data is sent unencrypted before the handshake finishes, so card data in the body would leak to observers",
+            "Early data can only be processed after a fallback to TLS 1.2, which makes the request slower than normal",
+            "Early data is not protected against replay across connections, so the request could be processed twice",
+            "The protocol limits early data to GET requests, so the POST would be rejected by the TLS layer itself"
+          ],
+          "answer": 2,
+          "explanation": "0-RTT data is encrypted, but it has weaker replay protection than 1-RTT data: it does not depend on the server's random value and does not give forward secrecy. An attacker can replay it on another connection, so a payment request sent as early data could be processed twice.",
+          "source": {
+            "title": "RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3, section 2.3",
+            "url": "https://www.rfc-editor.org/rfc/rfc8446"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}

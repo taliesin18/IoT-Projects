@@ -1,0 +1,591 @@
+{
+  "id": "containers",
+  "title": "Containers",
+  "tier": "core",
+  "subtopics": [
+    {
+      "id": "containers-runtimes-oci",
+      "title": "Namespaces, cgroups, OCI and containerd",
+      "lesson": {
+        "body": "Containers are built from Linux kernel features plus open specifications. Namespaces control what a process can see. Linux has eight types: mount (mount points), PID (process IDs), network (devices, stacks and ports), UTS (hostname and NIS domain name), IPC (System V IPC and POSIX message queues), user (user and group IDs), cgroup (the cgroup root directory) and time (boot and monotonic clocks). Every process has links under /proc/PID/ns, and two processes in the same namespace show the same inode.\n\nControl groups, or cgroups, control how much a process can use. They organize processes into a hierarchy and limit and monitor resources through controllers such as memory, cpu and pids. Cgroup v2 puts all controllers in one unified hierarchy. In v2, memory.max is a hard cap that invokes the OOM killer inside that cgroup when reclaim cannot keep usage down, memory.high only throttles, cpu.max throttles once the quota is spent, and pids.max makes process creation fail at the limit.\n\nThe Open Container Initiative (OCI) standardizes the rest. The runtime spec covers a container's configuration (config.json), its execution environment and its lifecycle. A filesystem bundle is a config.json plus a root filesystem. The lifecycle has the operations create, start, kill and delete, and the states creating, created, running and stopped. The image spec defines an image manifest, an optional image index, filesystem layers, a configuration and an image layout, with content referenced by hash.\n\nThe containerd daemon, a CNCF graduated project, manages image transfer and storage, container execution and supervision, and low-level storage and network attachments. Its CRI plugin is built in and enabled by default (since containerd 1.1), so Kubernetes can use it as the node runtime. On Linux, most interactions with container features are handled via runc.",
+        "keyPoints": [
+          "Namespaces control what a process can see; cgroups control how much it can use.",
+          "Linux has eight namespace types: mount, PID, network, UTS, IPC, user, cgroup and time.",
+          "In cgroup v2, memory.max is a hard cap that invokes the OOM killer; memory.high and cpu.max throttle.",
+          "The OCI runtime spec defines the bundle and lifecycle; the image spec defines manifest, layers and config.",
+          "Create sets the container up from config.json; start runs the user program.",
+          "The containerd daemon handles image transfer, storage and execution, and its CRI plugin serves Kubernetes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "namespaces(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+        },
+        {
+          "title": "cgroups(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/cgroups.7.html"
+        },
+        {
+          "title": "Control Group v2 - The Linux Kernel documentation",
+          "url": "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+        },
+        {
+          "title": "OCI Runtime Specification",
+          "url": "https://github.com/opencontainers/runtime-spec/blob/main/spec.md"
+        },
+        {
+          "title": "OCI Runtime Specification: Runtime and Lifecycle",
+          "url": "https://github.com/opencontainers/runtime-spec/blob/main/runtime.md"
+        },
+        {
+          "title": "OCI Runtime Specification: Filesystem Bundle",
+          "url": "https://github.com/opencontainers/runtime-spec/blob/main/bundle.md"
+        },
+        {
+          "title": "OCI Image Format Specification",
+          "url": "https://github.com/opencontainers/image-spec/blob/main/spec.md"
+        },
+        {
+          "title": "containerd README",
+          "url": "https://github.com/containerd/containerd/blob/main/README.md"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ctr-rt-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does the OCI image specification define, as opposed to the OCI runtime specification?",
+          "options": [
+            "How to create, start, kill and delete a container from a filesystem bundle",
+            "The image format: manifest, optional index, layers, configuration and layout",
+            "How the kernel isolates a container with namespaces and cgroup limits",
+            "How a registry authenticates clients and stores image tags for pulls"
+          ],
+          "answer": 1,
+          "explanation": "The image spec defines the image format: a manifest, an optional index, filesystem layers, a configuration and a layout. The page says an image can be unpacked into a runtime bundle, but it does not define running containers, kernel isolation or registry authentication.",
+          "source": {
+            "title": "OCI Image Format Specification",
+            "url": "https://github.com/opencontainers/image-spec/blob/main/spec.md"
+          }
+        },
+        {
+          "id": "ctr-rt-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "An unprivileged user, without sudo and without CAP_SYS_ADMIN, runs a tool that creates a new namespace on a modern Linux kernel. Which namespace type can be created this way?",
+          "options": [
+            "A PID namespace, which gives the process its own process ID numbering",
+            "A network namespace, which gives the process its own devices, stacks and ports",
+            "A mount namespace, which gives the process its own set of mount points",
+            "A user namespace, which gives the process its own user and group ID mappings"
+          ],
+          "answer": 3,
+          "explanation": "Since Linux 3.8, creating a user namespace needs no special privilege, while most other namespace types generally require CAP_SYS_ADMIN. In practice, this is why rootless container tooling usually starts from a user namespace.",
+          "source": {
+            "title": "namespaces(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+          }
+        },
+        {
+          "id": "ctr-rt-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In cgroup v2, a container's memory.max is reached and reclaim cannot bring usage back down. What happens?",
+          "options": [
+            "The OOM killer is invoked inside that cgroup to free memory",
+            "Its processes are throttled and pushed into heavy reclaim, with no OOM killer",
+            "The OOM killer runs host-wide and may pick a victim from any cgroup",
+            "The cgroup is frozen until usage falls below the limit again"
+          ],
+          "answer": 0,
+          "explanation": "The memory.max setting is the hard cap: when usage hits it and reclaim fails, the OOM killer runs within that cgroup. The second option describes memory.high, which is a throttle that never triggers the OOM killer.",
+          "source": {
+            "title": "Control Group v2 - The Linux Kernel documentation",
+            "url": "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+          }
+        },
+        {
+          "id": "ctr-rt-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In the OCI runtime specification, what is the difference between the create and start operations?",
+          "options": [
+            "Create pulls the image from a registry and start unpacks its layers into the root filesystem",
+            "Create launches the user program in a paused state and start resumes it once the hooks have run",
+            "Create sets up the container from config.json without running the user program, and start runs it",
+            "Create builds the bundle directory from a Dockerfile and start copies that bundle onto the node"
+          ],
+          "answer": 2,
+          "explanation": "Create applies the configuration and leaves the container in the created state with the user program not yet run. Start then runs the user-specified program. Pulling images and building bundles are outside the runtime spec's create operation.",
+          "source": {
+            "title": "OCI Runtime Specification: Runtime and Lifecycle",
+            "url": "https://github.com/opencontainers/runtime-spec/blob/main/runtime.md"
+          }
+        },
+        {
+          "id": "ctr-rt-05",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "A teammate insists every Kubernetes node needs the Docker Engine installed to run containers. Your cluster nodes use containerd. How do you explain the setup?",
+          "modelAnswer": "1. Kubernetes talks to a node runtime through the Container Runtime Interface (CRI).\n2. The containerd daemon ships a CRI plugin, built in and enabled by default since containerd 1.1, so containerd can serve as the cluster's runtime directly.\n3. The daemon itself manages image transfer and storage, container execution and supervision, and storage and network attachments.\n4. On Linux, most interactions with container features are handled via runc.\n5. In practice, no Docker Engine is needed on the node for this path.",
+          "explanation": "The containerd README describes its scope and says the CRI plugin lets containerd act as a Kubernetes runtime. The last step is practitioner framing, not a claim from that page.",
+          "source": {
+            "title": "containerd README",
+            "url": "https://github.com/containerd/containerd/blob/main/README.md"
+          }
+        },
+        {
+          "id": "ctr-rt-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A containerized batch worker that forks many child processes starts failing under load with 'Resource temporarily unavailable' when it creates processes. CPU and memory graphs look normal and cgroup v2 limits are set. Where do you look and why?",
+          "modelAnswer": "1. Suspect pids.max: it caps the number of tasks (processes and threads) in the cgroup, and creating one over the limit fails with EAGAIN. In practice, that errno prints as 'Resource temporarily unavailable'.\n2. Compare the cgroup's current process and thread count with pids.max.\n3. Look for leaked threads or runaway forking in the worker before raising anything.\n4. Raise the limit only if the workload legitimately needs it.\n5. Rule out the others: memory.max would invoke the OOM killer, and cpu.max would throttle, not fail forks.",
+          "explanation": "The kernel documentation says pids.max limits the number of tasks (processes and threads) and that exceeding it makes creation fail with EAGAIN. It also separates this from memory.max (OOM killer) and cpu.max (throttling).",
+          "source": {
+            "title": "Control Group v2 - The Linux Kernel documentation",
+            "url": "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "containers-dockerfile",
+      "title": "Dockerfile optimization",
+      "lesson": {
+        "body": "Docker builds an image one Dockerfile instruction at a time, and the cache is checked per instruction. When a layer changes, it is rebuilt, and every layer after it is rebuilt too, even if the dependencies did not change. So order matters: put expensive, rarely changing steps early and frequently changing steps late. Copying the dependency manifests and installing dependencies before copying the source code is a great place to start.\n\nA small build context helps too. Sending fewer files to the builder reduces transfer and unnecessary cache invalidation, and a .dockerignore file with gitignore-style patterns excludes items such as node_modules, logs and build artifacts. Cache mounts keep a package manager cache (npm, pip, apt) between builds, so a rebuilt layer downloads only new or changed packages.\n\nThe matching rules are worth knowing. For COPY and ADD, the builder checks a checksum of file metadata, and a change to only the modification time does not invalidate the cache. For RUN, it compares only the command string, so a RUN layer is not re-run just because something it fetches or reads outside the build changed. Docker says to always combine apt-get update and apt-get install in the same RUN, because a cached stand-alone update leaves stale package lists.\n\nMulti-stage builds use several FROM lines. COPY --from moves only the files you pick into a later stage, so build tools stay out of the final image. The --target option stops the build at a named stage, and BuildKit builds only the stages that target depends on.\n\nFor base images, Docker advises a trusted source and a small image. Pinning to a digest guarantees the same image even if a tag is replaced, but it opts you out of automated security fixes unless you keep the pin updated, for example with Dependabot.",
+        "keyPoints": [
+          "A changed layer invalidates every layer after it, so put rarely changing steps first.",
+          "Copy dependency manifests and install before copying source code.",
+          "Use .dockerignore and cache mounts to shrink the context and reuse package downloads.",
+          "COPY and ADD cache checks ignore modification time; RUN checks only the command string.",
+          "Multi-stage builds keep build tools out of the final image; BuildKit builds only the needed stages.",
+          "Digest pinning gives repeatable bases but opts you out of automated security fixes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Docker docs: Building best practices",
+          "url": "https://docs.docker.com/build/building/best-practices/"
+        },
+        {
+          "title": "Docker docs: Build cache invalidation",
+          "url": "https://docs.docker.com/build/cache/invalidation/"
+        },
+        {
+          "title": "Docker docs: Optimize cache usage in builds",
+          "url": "https://docs.docker.com/build/cache/optimize/"
+        },
+        {
+          "title": "Docker docs: Multi-stage builds",
+          "url": "https://docs.docker.com/build/building/multi-stage/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ctr-df-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A Dockerfile runs COPY . . and then RUN npm ci, so every code change reinstalls all dependencies. Which change best fits Docker's guidance on ordering layers?",
+          "options": [
+            "Move the install step to the very end of the Dockerfile, after every other instruction has run",
+            "Add the no-cache option to the build command so layers are rebuilt more quickly each time",
+            "Copy only the dependency manifests and install, then copy the rest of the source code",
+            "Merge the COPY and RUN steps into a single instruction so one layer holds both of them"
+          ],
+          "answer": 2,
+          "explanation": "A changed layer forces every later layer to rebuild. Copying the manifests and installing first keeps the dependency layer cached until the manifests change. Moving the install later or merging steps does not stop source changes from invalidating it.",
+          "source": {
+            "title": "Docker docs: Optimize cache usage in builds",
+            "url": "https://docs.docker.com/build/cache/optimize/"
+          }
+        },
+        {
+          "id": "ctr-df-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Why does Docker say to combine apt-get update and apt-get install in the same RUN instruction?",
+          "options": [
+            "Because apt-get install cannot run unless the update step ran in the same shell process",
+            "Because each layer has a size limit, and two separate package layers would exceed that limit",
+            "Because the builder refuses to cache any RUN instruction that contains only an update command",
+            "Because a cached stand-alone update layer is reused, leaving stale package lists"
+          ],
+          "answer": 3,
+          "explanation": "If update sits in its own RUN, the builder reuses its cached layer and never re-runs it, so an edited install line can pull outdated packages. Chaining both in one RUN refreshes the index whenever the install line changes.",
+          "source": {
+            "title": "Docker docs: Building best practices",
+            "url": "https://docs.docker.com/build/building/best-practices/"
+          }
+        },
+        {
+          "id": "ctr-df-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Dockerfile has build, test and production stages, and BuildKit builds it with the target option set to test. Which stages does BuildKit build?",
+          "options": [
+            "Every stage up to test in file order, even unused ones",
+            "Only the test stage and the stages it depends on",
+            "Only the test stage, failing if it copies from an earlier stage",
+            "Every stage in the file, then the image is cut off at test"
+          ],
+          "answer": 1,
+          "explanation": "BuildKit builds only the stages the target depends on. The legacy builder is the one that builds every stage up to the target, even unrelated ones, which is what the first option describes.",
+          "source": {
+            "title": "Docker docs: Multi-stage builds",
+            "url": "https://docs.docker.com/build/building/multi-stage/"
+          }
+        },
+        {
+          "id": "ctr-df-05",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "Your team pins every base image to a digest. What is the main trade-off Docker's guidance points out?",
+          "options": [
+            "The image stays fixed even if the tag moves, but automated security fixes stop unless you update the digest",
+            "Digest pins stop the builder from using its layer cache, so every build must re-pull and re-run every instruction",
+            "Digest pins cannot be updated automatically, so every refresh must be done by hand with no tooling",
+            "Digest pins make the image mutable, so a publisher can silently swap the content that sits behind the same digest"
+          ],
+          "answer": 0,
+          "explanation": "Pinning guarantees the same image even if a publisher replaces the tag, but you opt out of automated security fixes, and digests must then be updated deliberately, for example with Dependabot. A digest identifies fixed content, so the last option is backwards.",
+          "source": {
+            "title": "Docker docs: Building best practices",
+            "url": "https://docs.docker.com/build/building/best-practices/"
+          }
+        },
+        {
+          "id": "ctr-df-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "CI rebuilds a Node image on every commit and takes 12 minutes. The Dockerfile is FROM node, COPY . ., RUN npm ci, RUN npm run build. Which quick wins do you apply to cut build time?",
+          "modelAnswer": "1. Reorder: copy the dependency manifests, run the install, then copy the source, so the install layer stays cached until the manifests change.\n2. Add a .dockerignore (node_modules, logs, build artifacts) to shrink the context and avoid needless cache invalidation.\n3. Add a cache mount for the npm cache so a rebuilt install layer downloads only new or changed packages.\n4. In practice, confirm CI actually keeps the build cache between runs; otherwise none of this shows up.",
+          "explanation": "The optimize-cache page covers ordering layers, keeping the build context small with .dockerignore, and cache mounts for package managers. The last step is practitioner advice, not a claim from that page.",
+          "source": {
+            "title": "Docker docs: Optimize cache usage in builds",
+            "url": "https://docs.docker.com/build/cache/optimize/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "containers-image-security",
+      "title": "Image security and registries",
+      "lesson": {
+        "body": "A container image is a static archive of everything the application needs. NIST SP 800-190 points out that an image built from fully up-to-date components can still become vulnerable later, and that with containers the fix is made upstream in the image, which is then redeployed. Docker's build guidance accordingly recommends rebuilding images regularly, using the pull option to fetch a newer base image even when one is cached.\n\nStart from a trusted, small base image. Docker recommends Docker Official Images, Verified Publisher images or Docker-Sponsored Open Source images. Tags are mutable, so pinning the base image to a digest gives you the same image every time, at the cost of automatic security fixes. Docker suggests Dependabot to open pull requests that update pinned tags and digests. Multi-stage builds keep build tooling out of the final image, and the USER instruction lets the service run as a non-root user. NIST names an image that runs with more privilege than needed as a configuration defect.\n\nSecrets do not belong in images. NIST says anyone with access to an image can parse embedded secrets out of it. Docker says build arguments and environment variables are inappropriate for secrets because they persist in the final image, and points to secret mounts instead.\n\nThe registry is a second control point. NIST recommends connecting to registries only over encrypted channels, requiring authentication for all write access, deploying by specific version names such as my-app:2.3 instead of a bare name, and pruning vulnerable images. It also recommends keeping a set of trusted images and registries and validating image signatures before running them. Docker Content Trust signs tags using Notary, but Docker's page says it is being retired.",
+        "keyPoints": [
+          "Images go stale: fix vulnerabilities upstream by rebuilding and redeploying, not by patching running containers.",
+          "Tags are mutable. A digest pin gives a reproducible base but gives up automatic fixes, so update pins on purpose.",
+          "Use a trusted, small base image, a multi-stage build and a non-root USER.",
+          "Keep secrets out of images. Build args and ENV persist in the image, so use secret mounts at build time.",
+          "Registries: encrypted connections, authenticated writes, versioned names, pruning of stale images.",
+          "Validate signatures before running images. Docker Content Trust is being retired."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Docker Docs: Building best practices",
+          "url": "https://docs.docker.com/build/building/best-practices/"
+        },
+        {
+          "title": "NIST SP 800-190: Application Container Security Guide",
+          "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf"
+        },
+        {
+          "title": "Docker Docs: Build secrets",
+          "url": "https://docs.docker.com/build/building/secrets/"
+        },
+        {
+          "title": "Docker Docs: Content trust in Docker",
+          "url": "https://docs.docker.com/engine/security/trust/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ctr-sec-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Why does Docker say build arguments and environment variables are inappropriate for passing secrets to a build?",
+          "options": [
+            "They are not visible to RUN instructions, so any build step that needs the value fails",
+            "They are kept only in the build cache and are removed once the build finishes",
+            "They persist in the final image, so the secret travels with every copy of the image that is pulled",
+            "They are encrypted at build time with a key that is not available when the container runs"
+          ],
+          "answer": 2,
+          "explanation": "Docker's secrets page says build args and environment variables persist in the final image. It recommends secret mounts instead, which expose the secret as a file (by default under /run/secrets) to a RUN instruction only for the duration of that instruction.",
+          "source": {
+            "title": "Docker Docs: Build secrets",
+            "url": "https://docs.docker.com/build/building/secrets/"
+          }
+        },
+        {
+          "id": "ctr-sec-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A weekly job rebuilds an image with the no-cache option, yet scanners keep flagging the old base image layers. According to Docker's build guidance, what is missing?",
+          "options": [
+            "The pull option, because the no-cache option re-runs steps but does not refresh a base image already cached locally",
+            "The squash option, because layers from the base image survive until the final image is flattened into one layer",
+            "A digest pin on every FROM line, because the builder otherwise ignores newer tags for images it has cached",
+            "A second build stage, because only a later stage in a multi-stage build re-resolves the base image tag"
+          ],
+          "answer": 0,
+          "explanation": "Docker's page says the pull option checks for and downloads a newer base image even if one is cached, while the no-cache option re-runs every step to fetch current package versions but does not refresh the base image. Using both gives a fully fresh build.",
+          "source": {
+            "title": "Docker Docs: Building best practices",
+            "url": "https://docs.docker.com/build/building/best-practices/"
+          }
+        },
+        {
+          "id": "ctr-sec-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What does pinning a base image to a digest give you, and what does Docker say you give up?",
+          "options": [
+            "A digest is a signature checked against Notary, but it only works for images pushed with content trust enabled",
+            "A digest makes pulls smaller because unchanged layers are skipped, but every build must then rebuild all layers",
+            "A digest follows the newest patch release of the tag, but builds can then no longer be reproduced",
+            "The same image every time even if the publisher replaces the tag, but you stop getting security fixes automatically"
+          ],
+          "answer": 3,
+          "explanation": "Docker says a digest pin guarantees you always get the same image, even if the tag is replaced, but you lose automatic security fixes and manual updates are tedious. It suggests Dependabot to open update pull requests for pinned digests.",
+          "source": {
+            "title": "Docker Docs: Building best practices",
+            "url": "https://docs.docker.com/build/building/best-practices/"
+          }
+        },
+        {
+          "id": "ctr-sec-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Your registry holds many old image versions and some are known to be vulnerable. Which approach reduces the risk of deploying them?",
+          "options": [
+            "Deploy by the latest tag, since the registry guarantees that this tag always points to the newest build",
+            "Deploy specific version names such as my-app:2.3 and prune vulnerable images from the registry",
+            "Keep every old image in the registry untouched, since stored images are not a threat until they run",
+            "Let each host reuse whichever tag it has cached, since the runtime validates cached images on start"
+          ],
+          "answer": 1,
+          "explanation": "NIST names two methods: prune unsafe images from registries, and deploy by immutable names that specify discrete versions. It warns that the latest tag is only a label, not a guarantee of freshness.",
+          "source": {
+            "title": "NIST SP 800-190: Application Container Security Guide",
+            "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf"
+          }
+        },
+        {
+          "id": "ctr-sec-05",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which image is a configuration risk even when all of its packages are fully patched?",
+          "options": [
+            "An image built with a multi-stage build that leaves the compiler out of the final stage",
+            "An image referenced by a specific version tag instead of the latest tag, in a deployment job",
+            "An image with no user to run as, so the container gets more privilege than it needs",
+            "An image built on a minimal base layer such as Alpine Linux"
+          ],
+          "answer": 2,
+          "explanation": "NIST gives two examples: no specific user account to run as, and an SSH daemon included in the image. It says a poorly configured image increases risk even when all its components are up to date, and recommends running as non-privileged users. NIST recommends minimalistic base layers to reduce the attack surface, so a minimal base is not the risk here.",
+          "source": {
+            "title": "NIST SP 800-190: Application Container Security Guide",
+            "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf"
+          }
+        },
+        {
+          "id": "ctr-sec-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A review of your private registry finds a database password inside an image layer. The registry also allows any developer to push to any repository. How do you fix the problem and stop it recurring?",
+          "modelAnswer": "1. In practice, treat the password as exposed and rotate it, because NIST says anyone with access to the image can parse embedded secrets.\n2. Rebuild without the secret and provide it at runtime from the orchestrator or an enterprise secret manager, outside the image.\n3. Prune the affected image versions from the registry and deploy by specific version names.\n4. Require authentication for all access to sensitive images, scope write access so developers push only to their own repositories, and audit writes.\n5. Add scanning and policy gates to the pipeline, and connect to the registry only over encrypted channels.",
+          "explanation": "NIST says secrets should be stored outside images and provided dynamically at runtime, that write access to registries should require authentication and be limited per repository, and that stale vulnerable images can be pruned. Rotation is standard practice that follows from the exposure NIST describes.",
+          "source": {
+            "title": "NIST SP 800-190: Application Container Security Guide",
+            "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "containers-networking-storage",
+      "title": "Container networking and storage",
+      "lesson": {
+        "body": "Containers have networking enabled by default and can make outgoing connections. On Linux, Docker creates a default bridge network named bridge, and containers started without a network option attach to it. There, containers reach each other by IP address only, apart from the legacy link option. A user-defined bridge, created with docker network create, adds name and alias resolution, limits communication to the attached containers, and lets you connect and disconnect running containers. Docker does not recommend the default bridge for production.\n\nPorts are closed to the outside by default. Unpublished ports are not reachable from outside the host. Publishing with -p creates a firewall rule that maps a host port to a container port. With no host IP given, the port is published on all host addresses, and including 127.0.0.1 restricts it to the Docker host. Docker warns that publishing container ports is insecure by default. With the host network driver, the container shares the host's network namespace and has no IP of its own, and the publish options are ignored. On Docker Engine, host networking works only on Linux hosts.\n\nData in a container's writable layer is lost when the container is destroyed, so Docker offers three mount types. Volumes are created and managed by Docker, stored on the host, and kept after the container is removed. They can be shared among containers and are easier to back up than bind mounts. Bind mounts link a host path into the container, so both sides change the same files, and the container can modify the host filesystem. A bind mount over a non-empty directory hides its contents. A tmpfs mount keeps data in host memory, removes it when the container stops, cannot be shared and is Linux only. Docker notes the data may be written to swap.",
+        "keyPoints": [
+          "The default bridge allows access by IP address only, apart from the legacy link option. User-defined bridges add name resolution and isolate unrelated containers.",
+          "Publishing with -p binds all host addresses unless you give an IP, for example 127.0.0.1:8080:80.",
+          "Host networking removes network isolation, ignores published ports and works only on Linux hosts in Docker Engine.",
+          "Volumes are Docker-managed and survive container removal. Choose them for persistent data.",
+          "Bind mounts share host files directly and let the container change them. Use them for source code and host config.",
+          "A tmpfs mount lives in host memory, is lost when the container stops and cannot be shared."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Docker Docs: Networking overview",
+          "url": "https://docs.docker.com/engine/network/"
+        },
+        {
+          "title": "Docker Docs: Storage overview",
+          "url": "https://docs.docker.com/engine/storage/"
+        },
+        {
+          "title": "Docker Docs: Bridge network driver",
+          "url": "https://docs.docker.com/engine/network/drivers/bridge/"
+        },
+        {
+          "title": "Docker Docs: Port publishing and mapping",
+          "url": "https://docs.docker.com/engine/network/port-publishing/"
+        },
+        {
+          "title": "Docker Docs: Host network driver",
+          "url": "https://docs.docker.com/engine/network/drivers/host/"
+        },
+        {
+          "title": "Docker Docs: Volumes",
+          "url": "https://docs.docker.com/engine/storage/volumes/"
+        },
+        {
+          "title": "Docker Docs: Bind mounts",
+          "url": "https://docs.docker.com/engine/storage/bind-mounts/"
+        },
+        {
+          "title": "Docker Docs: tmpfs mounts",
+          "url": "https://docs.docker.com/engine/storage/tmpfs/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ctr-ns-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A web container cannot resolve the hostname of a database container. Both were started without a network option. Which change gives them name-based discovery?",
+          "options": [
+            "Publish the database port with -p, because published containers on the default bridge are resolvable by name",
+            "Create a user-defined bridge network and attach both containers to it instead of the default bridge",
+            "Switch both containers to the host network driver, so that the host's DNS server resolves container names",
+            "Set the hostname option on the database container, which registers its name on the default bridge"
+          ],
+          "answer": 1,
+          "explanation": "On the default bridge, containers reach each other only by IP address (or the legacy link option). On a user-defined bridge, containers can resolve each other by name or alias. Docker also says the default bridge is not recommended for production.",
+          "source": {
+            "title": "Docker Docs: Bridge network driver",
+            "url": "https://docs.docker.com/engine/network/drivers/bridge/"
+          }
+        },
+        {
+          "id": "ctr-ns-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A container is started with the option -p 8080:80 on a server that has a public IP address. Who can reach port 8080?",
+          "options": [
+            "Only processes on the Docker host, because publishing defaults to the loopback address",
+            "Only containers on the same bridge network, because published ports are internal to Docker",
+            "Nobody until an administrator adds a firewall rule, because Docker never changes firewall rules",
+            "Any client that can route to the host, because with no host IP the port is published on all addresses"
+          ],
+          "answer": 3,
+          "explanation": "Docker says that with no host IP the port is published to all host addresses, and that publishing creates a firewall rule mapping the host port to the container port. Including 127.0.0.1 in the publish option, as in 127.0.0.1:8080:80, limits access to the Docker host.",
+          "source": {
+            "title": "Docker Docs: Port publishing and mapping",
+            "url": "https://docs.docker.com/engine/network/port-publishing/"
+          }
+        },
+        {
+          "id": "ctr-ns-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A container is started with the host network driver and the option -p 8080:80. Its server listens on port 80. What happens?",
+          "options": [
+            "The publish option is ignored with a warning, and the server is reachable on port 80 of the host",
+            "Host port 8080 forwards to container port 80, exactly as it would on a bridge network",
+            "Docker refuses to start the container, because the two options conflict with each other",
+            "The server is reachable only on host port 8080, because the publish option rewrites its listening port"
+          ],
+          "answer": 0,
+          "explanation": "With host networking the container shares the host's network namespace and has no IP of its own, so port mapping has no effect. Docker discards published ports in this mode and warns about it. A process that binds port 80 is reachable on port 80 of the host.",
+          "source": {
+            "title": "Docker Docs: Host network driver",
+            "url": "https://docs.docker.com/engine/network/drivers/host/"
+          }
+        },
+        {
+          "id": "ctr-ns-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A bind mount source path does not exist on the host. How do the --mount and --volume flags behave?",
+          "options": [
+            "Both create the path on the host as a directory",
+            "The --mount flag creates the path and the --volume flag fails with a missing-path error",
+            "The --mount flag fails with an error, while the --volume flag creates the path as a directory",
+            "Both fail with an error unless the bind-create-src option is set on the mount"
+          ],
+          "answer": 2,
+          "explanation": "Docker says --mount fails with an error that the bind source path does not exist, unless the bind-create-src option is given. The --volume flag creates a missing host path and always creates it as a directory. In practice, a mistyped path with --volume therefore produces an empty directory instead of an error.",
+          "source": {
+            "title": "Docker Docs: Bind mounts",
+            "url": "https://docs.docker.com/engine/storage/bind-mounts/"
+          }
+        },
+        {
+          "id": "ctr-ns-05",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which statement about tmpfs mounts is correct according to Docker's documentation?",
+          "options": [
+            "They are stored under the Docker data directory on the host and survive a container restart",
+            "Data lives in host memory, is removed when the container stops, and cannot be shared between containers",
+            "A named tmpfs mount can be attached to several containers at once so they exchange temporary files",
+            "They work on Linux and Windows hosts and are created with docker volume create"
+          ],
+          "answer": 1,
+          "explanation": "Docker says tmpfs mounts are persisted only in host memory, are removed when the container stops, cannot be shared between containers and are available only on Linux. The default maximum size is 50 percent of the host's RAM, not disk. The page also notes that data may be written to swap.",
+          "source": {
+            "title": "Docker Docs: tmpfs mounts",
+            "url": "https://docs.docker.com/engine/storage/tmpfs/"
+          }
+        },
+        {
+          "id": "ctr-ns-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "A team runs a database and an API container on one Docker host. Database files must survive container re-creation. Developers want to edit API source on the host and see changes live. The API also holds short-lived scratch data that should not be kept after it stops. Which mount type would you choose for each, and what do you warn them about?",
+          "modelAnswer": "1. Database files: a named volume. Docker manages it, and it is retained after the container is removed.\n2. API source: a bind mount of the source directory, so host and container processes modify the same files. Warn that the container can then modify those host files.\n3. Scratch data: a tmpfs mount, which stores data in host memory and loses it when the container stops.\n4. Do not rely on the writable layer for anything, because its data is lost when the container is destroyed.",
+          "explanation": "Docker's storage overview says the writable layer does not persist, volumes are Docker-managed and retained after containers are removed, bind mounts share the same files between host and container, and tmpfs suits temporary data that does not need to outlast the container.",
+          "source": {
+            "title": "Docker Docs: Storage overview",
+            "url": "https://docs.docker.com/engine/storage/"
+          }
+        },
+        {
+          "id": "ctr-ns-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A scan shows a PostgreSQL container reachable from the internet. It was started with the option -p 5432:5432, and only the API container on the same host needs to talk to it. Developers also want to connect from their laptops. What do you change, and what are the trade-offs?",
+          "modelAnswer": "1. Explain the cause: with no host IP given, the published port binds all host addresses.\n2. If only the API needs the database, drop the publish option. On a bridge network all container ports are reachable from containers on the same network, and unpublished ports are not reachable from outside the host.\n3. Put the API and the database on the same user-defined bridge network.\n4. Weigh the trade-off for laptops: publishing with 127.0.0.1:5432:5432 limits access to the Docker host, so laptops cannot connect directly, while publishing on all addresses lets them connect but exposes the port to any client that can route to the host. In practice, prefer loopback.\n5. Re-scan from outside to confirm.",
+          "explanation": "Docker's port publishing page says publishing without a host IP uses all addresses, that including 127.0.0.1 limits access to the Docker host, and that unpublished ports on bridge networks are reachable from the host and from containers on the same network but not from outside the host.",
+          "source": {
+            "title": "Docker Docs: Port publishing and mapping",
+            "url": "https://docs.docker.com/engine/network/port-publishing/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}
