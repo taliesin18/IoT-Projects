@@ -6,6 +6,7 @@
     "04-git.json",
     "05-cicd.json",
     "06-containers.json",
+    "07-k8s.json",
     "09-iac.json",
     "10-gitops.json",
     "11-observability.json",

@@ -1,0 +1,1346 @@
+{
+  "id": "k8s",
+  "title": "Kubernetes",
+  "tier": "advanced",
+  "subtopics": [
+    {
+      "id": "k8s-control-plane",
+      "title": "Control plane and etcd",
+      "lesson": {
+        "body": "The control plane makes global decisions about the cluster, such as scheduling, and detects and responds to cluster events. Its core components are the kube-apiserver, etcd, the kube-scheduler and the kube-controller-manager. An optional cloud-controller-manager integrates with the cloud provider.\n\nThe kube-apiserver is the front end of the control plane. It exposes the Kubernetes HTTP API and is designed to scale horizontally, by running more instances. The docs describe a hub-and-spoke pattern: all API usage from nodes terminates at the API server.\n\nThe etcd store is a consistent, highly available key value store that holds all cluster data. Access to etcd is equivalent to root permission in the cluster, so ideally only the API server should have it.\n\nThe kube-scheduler watches for Pods with no node. It filters out nodes that cannot meet the Pod's requirements, scores the feasible ones, and tells the API server its choice, which is called binding. If no node is feasible, the Pod stays unscheduled until the scheduler can place it.\n\nThe kube-controller-manager runs controllers. A controller is a control loop that moves the current state toward the desired state, usually by sending messages to the API server rather than running Pods itself. In a high availability setup, components such as the kube-scheduler and kube-controller-manager use Lease objects for leader election, so one instance is active and the others stand by.\n\nFor etcd operations, the docs recommend a five-member cluster in production and an odd number of members, because an extra member that makes the count even adds no fault tolerance. Back up with a built-in snapshot or a volume snapshot, and encrypt the snapshots, because they hold all cluster state. To restore, stop all API servers, restore every etcd member, then restart the API servers.",
+        "keyPoints": [
+          "The etcd store holds all cluster data, and ideally only the API server should have access to it.",
+          "The kube-apiserver is the front end of the control plane and scales by running more instances.",
+          "The kube-scheduler filters nodes, scores the feasible ones, then binds the Pod through the API server.",
+          "Controllers are control loops that move current state toward desired state, mostly by talking to the API server.",
+          "The docs recommend a five-member etcd cluster in production, with an odd number of members.",
+          "To restore etcd, stop all API servers first, restore all members, then restart the API servers."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Kubernetes Components",
+          "url": "https://kubernetes.io/docs/concepts/overview/components/"
+        },
+        {
+          "title": "Cluster Architecture",
+          "url": "https://kubernetes.io/docs/concepts/architecture/"
+        },
+        {
+          "title": "Communication between Nodes and the Control Plane",
+          "url": "https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/"
+        },
+        {
+          "title": "Operating etcd clusters for Kubernetes",
+          "url": "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+        },
+        {
+          "title": "etcd FAQ",
+          "url": "https://etcd.io/docs/v3.5/faq/"
+        },
+        {
+          "title": "Kubernetes Scheduler",
+          "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+        },
+        {
+          "title": "Leases",
+          "url": "https://kubernetes.io/docs/concepts/architecture/leases/"
+        },
+        {
+          "title": "Controllers",
+          "url": "https://kubernetes.io/docs/concepts/architecture/controller/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-cp-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which control plane component stores all cluster data?",
+          "options": [
+            "The kube-scheduler, which keeps a durable record of every Pod binding and node assignment",
+            "The etcd store, a consistent and highly available key value store",
+            "The kube-controller-manager, which persists the desired state that its controllers reconcile",
+            "The kubelet, which keeps the cluster's object definitions in a local database on every node"
+          ],
+          "answer": 1,
+          "explanation": "The components page describes etcd as the consistent and highly available key value store for all API server data.",
+          "source": {
+            "title": "Kubernetes Components",
+            "url": "https://kubernetes.io/docs/concepts/overview/components/"
+          }
+        },
+        {
+          "id": "k8s-cp-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A team debates growing a three-member etcd cluster to four members for extra resilience. How many member failures can a four-member etcd cluster tolerate?",
+          "options": [
+            "Zero, because an even number of members can never form a majority, so the cluster stalls",
+            "Two, because quorum for four members is exactly half of them, which leaves two to fail",
+            "One, the same as a three-member cluster, so the fourth member adds nothing",
+            "Three, because only a single surviving member is needed to keep quorum in etcd"
+          ],
+          "answer": 2,
+          "explanation": "The etcd FAQ gives quorum as a majority, (n/2)+1. Its table shows that four members tolerate one failure, the same as three, and that adding a member to reach an even count buys no extra fault tolerance. It also notes that an odd number of members guarantees that one side of a partition holds a majority.",
+          "source": {
+            "title": "etcd FAQ",
+            "url": "https://etcd.io/docs/v3.5/faq/"
+          }
+        },
+        {
+          "id": "k8s-cp-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "You must restore etcd from a snapshot on a cluster whose API servers are still running. What do the Kubernetes docs say to do?",
+          "options": [
+            "Stop all API server instances, restore state in all etcd instances, then restart all API server instances",
+            "Restore one etcd member from the snapshot while the API servers keep running, then let Raft replicate the data to the others",
+            "Restore etcd on its own with the API servers running, because the API server reconnects and re-syncs its cache automatically",
+            "Restore etcd one control plane node at a time while the other API servers keep serving, so the cluster never stops accepting writes"
+          ],
+          "answer": 0,
+          "explanation": "The etcd operations page cautions that if any API servers are running, etcd must not be restored on its own. The documented order is to stop all API servers, restore all etcd instances, then restart the API servers. The page also recommends restarting the scheduler, controller manager and kubelet so they do not rely on stale data.",
+          "source": {
+            "title": "Operating etcd clusters for Kubernetes",
+            "url": "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+          }
+        },
+        {
+          "id": "k8s-cp-04",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A three-member etcd cluster behind a production cluster loses two members permanently when their disks fail. Existing workloads still serve traffic, but changes through the API fail and no new Pods get scheduled. Explain what has happened and how you recover.",
+          "modelAnswer": "Two of three members are gone, so the majority is lost. The docs call the cluster failed: Kubernetes cannot change its state, scheduled Pods may keep running, and no new Pods can be scheduled.\n1) Stop all API server instances.\n2) Restore from a snapshot with etcdutl snapshot restore, into a fresh data directory.\n3) Point etcd at the restored data and fix --etcd-servers or the load balancer if the URLs changed.\n4) Restart the API servers, then the scheduler, controller manager and kubelets.\n5) Replace failed members one at a time.\nIn practice, keep encrypted snapshots off the cluster and test a restore before you need it.",
+          "explanation": "The etcd operations page states that when a majority of members has permanently failed, the cluster is considered failed and Kubernetes cannot change its state. It gives the restore order (stop all API servers, restore, restart), the data directory and endpoint steps, and the advice to restart the other components. It also advises encrypting snapshots and replacing failed members promptly, one at a time.",
+          "source": {
+            "title": "Operating etcd clusters for Kubernetes",
+            "url": "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/"
+          }
+        },
+        {
+          "id": "k8s-cp-05",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which description of how the kube-scheduler chooses a node for a new Pod is correct?",
+          "options": [
+            "It scores every node first, then removes nodes whose scores fall below a threshold that the Pod sets",
+            "It assigns Pods to nodes round-robin in the order the nodes registered, ignoring resource requests",
+            "It picks the node with the most free CPU, and breaks ties by choosing the node with the lowest name",
+            "It filters out nodes that cannot fit the Pod, scores the feasible ones, and picks the top score"
+          ],
+          "answer": 3,
+          "explanation": "The scheduler page describes two steps: filtering finds the feasible nodes, then scoring ranks them. The Pod goes to the node with the highest score, and if several nodes tie, one of them is picked at random. The scheduler then tells the API server about its decision, which is called binding.",
+          "source": {
+            "title": "Kubernetes Scheduler",
+            "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/"
+          }
+        },
+        {
+          "id": "k8s-cp-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "An HA cluster runs a kube-scheduler on each of three control plane nodes. How is it ensured that only one scheduler instance is active at a time?",
+          "options": [
+            "The three schedulers vote directly over Raft, and the winner holds the active role until the cluster restarts",
+            "The instances use a Lease object for leader election, so one is the active leader and the others stand by",
+            "Each scheduler is pinned to a different set of nodes by labels, so they never compete",
+            "An external lock service such as a database row decides which scheduler may act"
+          ],
+          "answer": 1,
+          "explanation": "The Leases page says Leases ensure only one instance of a component is active at a time. It names the kube-controller-manager and kube-scheduler in high availability configurations, with one active leader and the others on standby.",
+          "source": {
+            "title": "Leases",
+            "url": "https://kubernetes.io/docs/concepts/architecture/leases/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-workloads",
+      "title": "Workloads: Deployments, StatefulSets, DaemonSets, Jobs",
+      "lesson": {
+        "body": "Workload resources manage Pods for you, and you pick one by the behavior you need.\n\nA Deployment manages a set of Pods for an application workload, usually one that does not keep state. It rolls out a ReplicaSet. When you change the Pod template, a new ReplicaSet is created and gradually scaled up while the old one is scaled down. A rollout is triggered only by a change to the Pod template, so scaling does not trigger one. The default RollingUpdate strategy uses 25 percent for both maxUnavailable and maxSurge, while the Recreate strategy kills all existing Pods before creating new ones. The kubectl rollout undo command rolls back to a previous revision.\n\nA StatefulSet gives each Pod a sticky identity. Pods get ordinal names such as web-0, web-1 and web-2. You must create a headless Service yourself to govern their network identity. Volume claim templates give each Pod its own storage, and scaling down or deleting a StatefulSet does not delete those volumes by default. With the default OrderedReady policy, Pods are scaled in order and terminated in reverse order.\n\nA DaemonSet ensures that all, or some, nodes run a copy of a Pod, for example a log collection or node monitoring daemon. Pods are added as nodes join the cluster and garbage collected as nodes leave.\n\nA Job runs Pods until a specified number of them complete successfully, retrying failures. Only Never or OnFailure is allowed as the restart policy. A CronJob creates Jobs on a schedule. It creates a Job approximately once per scheduled time, so the Jobs you define should be idempotent.",
+        "keyPoints": [
+          "A Deployment rollout is triggered only by a change to the Pod template, never by scaling.",
+          "The default RollingUpdate settings are 25 percent for maxUnavailable and 25 percent for maxSurge.",
+          "A StatefulSet needs a headless Service you create, and its volumes are kept when you scale down or delete it.",
+          "A DaemonSet runs a Pod on all or some nodes, and follows nodes as they join and leave.",
+          "A Job retries failed Pods until the required completions are reached, and its restart policy is Never or OnFailure.",
+          "A CronJob can occasionally create two Jobs or none, so the work must be idempotent."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Deployments",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+        },
+        {
+          "title": "StatefulSets",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+        },
+        {
+          "title": "DaemonSet",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+        },
+        {
+          "title": "Jobs",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+        },
+        {
+          "title": "CronJob",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-wl-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which change to an existing Deployment triggers a new rollout?",
+          "options": [
+            "Running kubectl scale to raise the replica count of the Deployment",
+            "Raising the revisionHistoryLimit field so that more old ReplicaSets are kept",
+            "Editing the label selector of the Deployment, which can be updated in place",
+            "Changing the container image in the Pod template of the Deployment"
+          ],
+          "answer": 3,
+          "explanation": "The Deployment page says a rollout is triggered if and only if the Pod template (.spec.template) changes, for example its labels or container images. Other updates, such as scaling, do not trigger a rollout. The label selector is immutable after creation, so it cannot be edited in place.",
+          "source": {
+            "title": "Deployments",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+          }
+        },
+        {
+          "id": "k8s-wl-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Deployment has 10 replicas and uses the default RollingUpdate settings. Which bounds apply during a rollout?",
+          "options": [
+            "At most 12 Pods exist and at least 7 Pods stay available",
+            "At most 13 Pods exist and at least 8 Pods stay available",
+            "At most 13 Pods exist and at least 7 Pods stay available",
+            "At most 12 Pods exist and at least 8 Pods stay available"
+          ],
+          "answer": 1,
+          "explanation": "Both maxSurge and maxUnavailable default to 25 percent. The docs say the maxSurge number is calculated from the percentage by rounding up, so 2.5 becomes 3, and the maxUnavailable number is calculated by rounding down, so 2.5 becomes 2. That allows 10 plus 3 equals 13 Pods and keeps at least 10 minus 2 equals 8 available.",
+          "source": {
+            "title": "Deployments",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+          }
+        },
+        {
+          "id": "k8s-wl-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A StatefulSet named web has three replicas and volume claim templates, with default settings. You scale it down to one replica. What happens?",
+          "options": [
+            "Pods web-0 and web-1 are removed first, because the lowest ordinals are the oldest, and their volumes are deleted",
+            "Pods web-1 and web-2 are removed in parallel, and their PersistentVolumeClaims are deleted along with them",
+            "Pod web-2 is terminated first, then web-1 once web-2 is fully shut down, and the volumes are not deleted",
+            "Pod web-2 is terminated first, then web-1, and the controller deletes their volumes after a retention timeout"
+          ],
+          "answer": 2,
+          "explanation": "The StatefulSet page says Pods are terminated in reverse ordinal order, and web-1 is not terminated until web-2 is fully shut down and deleted. Scaling down does not delete the volumes by default, to protect data. The persistentVolumeClaimRetentionPolicy field defaults to Retain for both whenDeleted and whenScaled.",
+          "source": {
+            "title": "StatefulSets",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+          }
+        },
+        {
+          "id": "k8s-wl-04",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "You must run a three-node clustered database on Kubernetes. Each node needs a stable name and its own disk that survives rescheduling. Which workload and supporting objects do you use?",
+          "modelAnswer": "Use a StatefulSet, not a Deployment.\n1) Create a headless Service (clusterIP None) and set serviceName on the StatefulSet. Pods then get stable DNS names of the form pod name, dot, service name, dot, namespace, dot, svc.cluster.local.\n2) Add volumeClaimTemplates so each Pod gets its own PersistentVolumeClaim. Scaling down or deleting does not delete volumes by default.\n3) Keep the default OrderedReady policy for ordered startup and reverse-order termination.\n4) Use the RollingUpdate partition field to stage updates.\nIn practice, also plan backups, because retained volumes are not a backup.",
+          "explanation": "The StatefulSet page says Pods keep a persistent identifier across rescheduling, that you must create the headless Service yourself, and that volumeClaimTemplates provide stable storage. It also describes ordered scaling, reverse-order termination, volume retention on scale-down, and the partition field for staged rolling updates.",
+          "source": {
+            "title": "StatefulSets",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+          }
+        },
+        {
+          "id": "k8s-wl-05",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which workload resource ensures that every node, including nodes added later, runs one copy of a log collection agent?",
+          "options": [
+            "A DaemonSet, because it adds a Pod to each node as nodes join the cluster",
+            "A Deployment with replicas set to the current node count, because it spreads its Pods across the nodes",
+            "A StatefulSet with one replica per node, because its ordinals are mapped to specific nodes",
+            "A Job with parallelism set to the node count, because it starts one Pod per node and keeps it running"
+          ],
+          "answer": 0,
+          "explanation": "The DaemonSet page lists a logs collection daemon on every node as a typical use. As nodes are added, Pods are added to them, and as nodes are removed, those Pods are garbage collected. A Deployment suits stateless services where scaling and updates matter more than controlling which host a Pod runs on.",
+          "source": {
+            "title": "DaemonSet",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/"
+          }
+        },
+        {
+          "id": "k8s-wl-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Job has backoffLimit 6 and activeDeadlineSeconds 300. Its Pods keep failing, and 300 seconds pass after only three failures. What happens?",
+          "options": [
+            "The Job keeps creating replacement Pods until the sixth failure, because backoffLimit is evaluated first",
+            "The deadline is ignored while the Job is retrying, because each backoff delay resets the deadline timer",
+            "The Job controller deletes the Job object and all of its Pods at once, so no failure condition is recorded",
+            "The Job stops creating Pods and fails with reason DeadlineExceeded, even though backoffLimit is not reached"
+          ],
+          "answer": 3,
+          "explanation": "The Job page says activeDeadlineSeconds takes precedence over backoffLimit. A Job that is retrying failed Pods does not create more Pods once it reaches the time limit, even if backoffLimit has not been reached. The Job then gets a Failed condition with reason DeadlineExceeded.",
+          "source": {
+            "title": "Jobs",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
+          }
+        },
+        {
+          "id": "k8s-wl-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A nightly billing CronJob runs at 02:00. One night it ran twice, another night it overlapped the previous run, and after a control plane outage some runs never started. How do you make this safe?",
+          "modelAnswer": "1) Make the work idempotent. A CronJob creates a Job approximately once per scheduled time, and occasionally two Jobs or none.\n2) Set concurrencyPolicy to Forbid so a new run is skipped while the previous one is unfinished. The default is Allow.\n3) Set startingDeadlineSeconds so a run that cannot start in time is skipped.\n4) Set timeZone explicitly. Without it, the controller manager's local time zone is used.\n5) After an outage with more than 100 missed schedules, if startingDeadlineSeconds is unset, only the most recent one starts, so check for missed days yourself.",
+          "explanation": "The CronJob page says the schedule is approximate, that Jobs may be created twice or not at all, and that Jobs should be idempotent. It describes concurrencyPolicy (Allow by default, Forbid, Replace), startingDeadlineSeconds, the timeZone field, and, if startingDeadlineSeconds is unset, the behavior for more than 100 missed schedules: a warning event is recorded and only the most recent missed schedule starts a Job.",
+          "source": {
+            "title": "CronJob",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-networking",
+      "title": "Services, Ingress, Gateway API, CNI and NetworkPolicy",
+      "lesson": {
+        "body": "Each Pod in a cluster gets its own unique cluster-wide IP address, and all Pods can communicate with each other without NAT, barring intentional network segmentation. A CNI plugin implements this pod network, and the container runtime must be configured to load it.\n\nA Service gives a changing set of Pods a stable address. Its selector picks the Pods, and EndpointSlices track the matching ones. The default type is ClusterIP. A NodePort Service allocates a port from a range (30000 to 32767 by default), and each node proxies that port into the Service. A LoadBalancer Service by default also allocates node ports, and it provisions an external load balancer through a cloud provider. An ExternalName Service returns a CNAME record and sets up no proxying. A headless Service sets clusterIP to None, so kube-proxy does not handle it and DNS returns the Pod addresses directly.\n\nAn Ingress exposes HTTP and HTTPS routes to Services, but it has no effect without an ingress controller. The Ingress API is frozen, and the Kubernetes project recommends using Gateway instead.\n\nGateway API is an add-on made of custom resources. A GatewayClass names the controller that implements it, a Gateway is an instance of traffic handling infrastructure, and a route such as HTTPRoute attaches to a Gateway through parentRefs. By default a Gateway accepts only Routes from its own namespace. The design separates the roles of infrastructure provider, cluster operator and application developer.\n\nA NetworkPolicy restricts traffic at layers 3 and 4, but only if the network plugin enforces it. Pods are non-isolated by default. Once a policy selects a Pod for a direction, only connections allowed by some policy are permitted, apart from node traffic and replies, and policies are additive.",
+        "keyPoints": [
+          "The Kubernetes network model gives each Pod its own IP, and Pods talk to each other without NAT.",
+          "A Service type is ClusterIP by default, and NodePort, LoadBalancer and ExternalName add external access or a DNS alias.",
+          "An Ingress does nothing without an ingress controller, and the Ingress API is frozen in favor of Gateway.",
+          "Gateway API splits GatewayClass, Gateway and routes across infrastructure, operator and developer roles.",
+          "A NetworkPolicy has no effect unless the CNI plugin enforces it, and policies add up rather than conflict.",
+          "A default deny egress policy also blocks DNS, so allow egress to the cluster DNS service."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Service",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/service/"
+        },
+        {
+          "title": "Virtual IPs and Service Proxies",
+          "url": "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+        },
+        {
+          "title": "Ingress",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+        },
+        {
+          "title": "Gateway API",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/gateway/"
+        },
+        {
+          "title": "Network Policies",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+        },
+        {
+          "title": "Network Plugins",
+          "url": "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+        },
+        {
+          "title": "Services, Load Balancing, and Networking",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-net-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "On a cluster with default settings, you create a Service of type NodePort. What happens?",
+          "options": [
+            "Only nodes that run a backing Pod open the allocated port, which comes from the range 1024 to 65535",
+            "The control plane allocates a port from 30000 to 32767 on the control plane nodes only, and clients must enter there",
+            "The control plane allocates a port from 30000 to 32767, and each node proxies that same port into the Service",
+            "The scheduler picks one node and allocates the port from 30000 to 32767 there, so clients must use that node address"
+          ],
+          "answer": 2,
+          "explanation": "The Service page says the control plane allocates a port from the range set by the service node port range flag, which defaults to 30000 to 32767. Each node proxies that same port number into the Service and forwards traffic to one of the ready endpoints. A cloud load balancer belongs to the LoadBalancer type, which by default also allocates node ports.",
+          "source": {
+            "title": "Service",
+            "url": "https://kubernetes.io/docs/concepts/services-networking/service/"
+          }
+        },
+        {
+          "id": "k8s-net-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Service uses externalTrafficPolicy Local. A load balancer sends a connection to a node that has no local endpoint for that Service. What does kube-proxy do?",
+          "options": [
+            "It forwards no traffic for the Service on that node, and the node fails its health check",
+            "It forwards the connection to a ready endpoint on another node and rewrites the source address",
+            "It holds the connection until a local endpoint becomes ready, for as long as the session affinity timeout",
+            "It falls back to the Cluster policy for that node once its health check returns 503"
+          ],
+          "answer": 0,
+          "explanation": "The virtual IPs page says that with the Local policy, external traffic goes only to ready endpoints on the same node. If there are none, kube-proxy does not forward any traffic for the Service. Its health check returns 200 when kube-proxy is healthy and has a local endpoint, so a load balancer can stop sending traffic to that node.",
+          "source": {
+            "title": "Virtual IPs and Service Proxies",
+            "url": "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+          }
+        },
+        {
+          "id": "k8s-net-03",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You apply an Ingress manifest to a cluster that has no ingress controller installed. What is the result?",
+          "options": [
+            "The kube-proxy component reads the host and path rules and starts routing HTTP traffic to the Service",
+            "Nothing is routed, because an Ingress is only satisfied when an ingress controller is running",
+            "The API server rejects the manifest, because it checks for a registered ingress controller at admission time",
+            "A built-in default controller serves the Ingress with the cluster default settings"
+          ],
+          "answer": 1,
+          "explanation": "The Ingress page says you must have an Ingress controller to satisfy an Ingress, and that only creating an Ingress resource has no effect. The page also says the Ingress API is frozen and that the Kubernetes project recommends using Gateway instead of Ingress.",
+          "source": {
+            "title": "Ingress",
+            "url": "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+          }
+        },
+        {
+          "id": "k8s-net-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A cluster operator runs a shared Gateway. Application teams in other namespaces must attach their own HTTPRoutes to it. What has to be configured?",
+          "options": [
+            "A namespaceSelector on the GatewayClass, so that it admits Routes from every namespace",
+            "An annotation on each HTTPRoute that names the controller from the GatewayClass, so the controller trusts it",
+            "Nothing, because a Gateway accepts Routes from all namespaces unless a policy denies them",
+            "The allowedRoutes setting on the Gateway listener, plus parentRefs in each HTTPRoute"
+          ],
+          "answer": 3,
+          "explanation": "The Gateway API page says a Gateway accepts only Routes from the same namespace by default, and cross-namespace Routes require configuring allowedRoutes. Routes reference their Gateway through parentRefs. The page calls this a bidirectional trust model, because the Gateway can filter which Routes may attach to its listeners.",
+          "source": {
+            "title": "Gateway API",
+            "url": "https://kubernetes.io/docs/concepts/services-networking/gateway/"
+          }
+        },
+        {
+          "id": "k8s-net-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Policy A has one ingress from entry holding a namespaceSelector (team=web) and a podSelector (role=client). Policy B has two from entries, one with the same namespaceSelector and one with the same podSelector. Which statement is correct?",
+          "options": [
+            "Both policies allow the same traffic, because selectors in a from list are always combined with AND",
+            "A allows all Pods in team=web namespaces or role=client Pods anywhere, while B allows only role=client Pods in team=web namespaces",
+            "A allows only role=client Pods in team=web namespaces, while B allows any Pod in team=web namespaces or role=client Pods locally",
+            "Neither policy is valid, because a namespaceSelector and a podSelector cannot appear in the same from list"
+          ],
+          "answer": 2,
+          "explanation": "The NetworkPolicy page says a namespaceSelector and podSelector in one entry select the matching Pods within the matching namespaces, which is AND. Separate entries in the from list are OR. In Policy B the podSelector entry matches Pods in the policy's own namespace.",
+          "source": {
+            "title": "Network Policies",
+            "url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+          }
+        },
+        {
+          "id": "k8s-net-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A teammate applies a default deny all NetworkPolicy (empty podSelector, policyTypes Ingress and Egress) to the shop namespace. Every service in it now fails, and logs show names that do not resolve. Explain and fix.",
+          "modelAnswer": "The policy selects every Pod in the namespace, so they are isolated for both directions and only connections allowed by some policy get through, apart from node traffic and replies. The egress deny also blocks DNS lookups to the cluster DNS service, so names fail.\n1) Add a policy that allows egress to the cluster DNS service.\n2) Add allow policies per flow. The source's egress and the destination's ingress must both allow a connection. Policies are additive, so order does not matter.\n3) Confirm the CNI plugin enforces NetworkPolicy.\nIn practice, roll default deny out one namespace at a time, with the allow rules ready.",
+          "explanation": "The NetworkPolicy page cautions that a default deny all egress policy also blocks DNS, so workloads need a separate policy that allows egress to the cluster DNS service. It also states that both the source's egress policy and the destination's ingress policy must allow a connection, that policies are additive, and that a policy has no effect without a plugin that implements it.",
+          "source": {
+            "title": "Network Policies",
+            "url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+          }
+        },
+        {
+          "id": "k8s-net-07",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "On a current Kubernetes cluster, which component must be configured to load the CNI plugins that implement the pod network?",
+          "options": [
+            "The container runtime, which provides the CRI services that the kubelet uses",
+            "The API server, which calls the CNI plugin when it admits a new Pod",
+            "The kubelet, through the cni-bin-dir and network-plugin command-line parameters",
+            "The kube-proxy daemon, which attaches a network interface to each Pod as the Pod starts"
+          ],
+          "answer": 0,
+          "explanation": "The network plugins page says the container runtime must be configured to load the CNI plugins required to implement the Kubernetes network model. It also says kubelet management of CNI was removed in Kubernetes 1.24, so the cni-bin-dir and network-plugin parameters no longer apply.",
+          "source": {
+            "title": "Network Plugins",
+            "url": "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-storage",
+      "title": "Storage: PV, PVC and StorageClass",
+      "lesson": {
+        "body": "A PersistentVolume (PV) is a piece of storage in the cluster, provisioned by an administrator or dynamically through a StorageClass. It has a lifecycle independent of any individual Pod. A PersistentVolumeClaim (PVC) is a user's request for storage, with a size and access modes. A Pod consumes storage by naming the claim in its volumes block.\n\nWith static provisioning, an administrator creates PVs ahead of time. With dynamic provisioning, the cluster may create a volume for a claim when no static PV matches. A claim that sets its storage class to an empty string disables dynamic provisioning for itself. Once bound, a claim and its PV are bound one-to-one and exclusively. A claim stays unbound indefinitely if no matching volume exists.\n\nA StorageClass names a provisioner and can set parameters, a reclaim policy, volume expansion and a volume binding mode. The reclaim policy of a dynamically provisioned volume comes from its class and defaults to Delete, which removes the PV and its external storage asset. Retain keeps the PV after the claim is deleted, and an administrator must clean it up by hand. Recycle is deprecated.\n\nThe binding mode is Immediate unless set otherwise. With topology-constrained storage, Immediate can bind a volume without knowing where the Pod will run, which may leave the Pod unschedulable. WaitForFirstConsumer delays binding until a Pod uses the claim, so the volume follows the Pod's scheduling constraints.\n\nAccess modes are ReadWriteOnce (one node), ReadOnlyMany, ReadWriteMany and ReadWriteOncePod (one Pod in the whole cluster). To grow a volume, edit the PVC to a larger size, provided the class allows expansion. The existing volume is resized and no new PV is created.",
+        "keyPoints": [
+          "A PV is storage with its own lifecycle, and a PVC is a request for it.",
+          "Dynamic provisioning creates a volume on demand through a StorageClass, and a claim and PV bind one-to-one.",
+          "The reclaim policy defaults to Delete for dynamic volumes, Retain needs manual cleanup, and Recycle is deprecated.",
+          "WaitForFirstConsumer delays binding until a Pod uses the claim, so the volume follows the Pod's scheduling constraints.",
+          "ReadWriteOnce limits a volume to one node, while ReadWriteOncePod limits it to one Pod.",
+          "Expanding a volume means editing the PVC, and the existing volume is resized."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Persistent Volumes",
+          "url": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+        },
+        {
+          "title": "Storage Classes",
+          "url": "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-st-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which statement best describes a PersistentVolumeClaim?",
+          "options": [
+            "A cluster resource created only by administrators that represents one disk and has a lifecycle tied to a single Pod.",
+            "A request for storage by a user, which can ask for a specific size and access modes.",
+            "A StorageClass setting that tells the provisioner which type of cloud disk to create.",
+            "A node-level mount that every Pod on the node can use without any further configuration."
+          ],
+          "answer": 1,
+          "explanation": "The docs describe a PVC as a request for storage by a user, similar to a Pod. Pods consume node resources and PVCs consume PV resources. A PV, not a PVC, is the piece of storage, and it has a lifecycle independent of any Pod.",
+          "source": {
+            "title": "Persistent Volumes",
+            "url": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+          }
+        },
+        {
+          "id": "k8s-st-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A PVC was dynamically provisioned from a StorageClass that does not set a reclaim policy. The PVC is then deleted. What happens to the PV?",
+          "options": [
+            "The PV stays in the Released phase, and an administrator must clean it up and reclaim the storage manually.",
+            "The PV is scrubbed by a basic cleanup and returns to the Available phase for the next matching claim.",
+            "The PV object and its backing storage are deleted, since dynamic volumes default to Delete.",
+            "The PV is kept and bound automatically to the next unbound claim that asks for a similar size."
+          ],
+          "answer": 2,
+          "explanation": "Dynamically provisioned volumes inherit the reclaim policy of their StorageClass, which defaults to Delete. Delete removes the PV object and the associated external storage asset. Keeping the PV for manual cleanup is the behavior of Retain.",
+          "source": {
+            "title": "Persistent Volumes",
+            "url": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+          }
+        },
+        {
+          "id": "k8s-st-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Two Pods scheduled on the same node both mount one PVC whose PV uses the ReadWriteOnce access mode. What do the Kubernetes docs say about this?",
+          "options": [
+            "It is allowed, because ReadWriteOnce limits read-write mounting to a single node, not a single Pod.",
+            "It is rejected, because ReadWriteOnce allows exactly one Pod across the whole cluster to use the volume.",
+            "It is rejected, because ReadWriteOnce lets any additional Pod mount the volume only as read-only.",
+            "It is rejected, because a ReadWriteOnce claim can serve only one Pod, so the second Pod stays Pending."
+          ],
+          "answer": 0,
+          "explanation": "ReadWriteOnce means the volume can be mounted read-write by a single node, and multiple Pods on that same node can still access it. ReadWriteOncePod is the mode that restricts access to one Pod in the whole cluster.",
+          "source": {
+            "title": "Persistent Volumes",
+            "url": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+          }
+        },
+        {
+          "id": "k8s-st-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What problem does the WaitForFirstConsumer volume binding mode address?",
+          "options": [
+            "It speeds up provisioning by creating the volume before the PVC exists, so that Pods start sooner.",
+            "It keeps the volume after the claim is deleted, so that the data is not lost.",
+            "It blocks deletion of the volume for as long as any Pod still uses the claim.",
+            "It avoids binding a topology-constrained volume somewhere the Pod cannot later be scheduled."
+          ],
+          "answer": 3,
+          "explanation": "With Immediate binding, topology-constrained storage can be bound or provisioned without knowledge of the Pod's scheduling requirements, which may leave Pods unschedulable. WaitForFirstConsumer delays binding until a Pod using the claim exists, so the volume honors the Pod's scheduling constraints.",
+          "source": {
+            "title": "Storage Classes",
+            "url": "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+          }
+        },
+        {
+          "id": "k8s-st-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A stateful Pod stays Pending. Its PVC uses a StorageClass with the default binding mode on zonal block storage, and the volume was created in a zone where the Pod's node selector cannot be satisfied. How do you fix the setup, and what must you avoid when you pin the Pod to a node?",
+          "modelAnswer": "1. Identify the cause. With Immediate binding, topology-constrained storage is provisioned without knowing the Pod's scheduling requirements, which can leave the Pod unschedulable.\n2. Use a StorageClass with WaitForFirstConsumer. Binding is then delayed until a Pod uses the claim, and the volume follows the Pod's node selectors, affinity, taints and resource requirements.\n3. Do not use nodeName in the Pod spec with this mode. The scheduler is bypassed and the PVC stays pending. Use a nodeSelector on kubernetes.io/hostname instead.",
+          "explanation": "The StorageClass page explains that Immediate binding ignores the Pod's scheduling requirements for topology-constrained backends, that WaitForFirstConsumer delays binding to honor them, and that nodeName bypasses the scheduler and leaves the PVC pending.",
+          "source": {
+            "title": "Storage Classes",
+            "url": "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+          }
+        },
+        {
+          "id": "k8s-st-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A PVC bound to a PV with the Retain reclaim policy is deleted. What is the state of the PV?",
+          "options": [
+            "It is deleted together with its external storage asset after a short grace period.",
+            "It is released but not available to new claims, and an administrator must reclaim it manually.",
+            "It returns to the Available phase with its data intact, so the next matching claim can bind to it at once.",
+            "It moves to the Failed phase until the storage driver is restarted by an administrator."
+          ],
+          "answer": 1,
+          "explanation": "With Retain, the PV still exists after its PVC is deleted. It is released but not available for another claim because the previous claimant's data remains. An administrator must delete the PV, clean up the data, and then delete the storage asset or reuse it in a new PV.",
+          "source": {
+            "title": "Persistent Volumes",
+            "url": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-scheduling",
+      "title": "Scheduling: requests and limits, QoS, affinity, taints",
+      "lesson": {
+        "body": "Requests and limits are set per container. The kube-scheduler uses requests to choose a node, and the kubelet reserves at least the requested amount. A limit is the maximum a container may use. CPU limits are enforced by throttling, while memory limits are enforced by the kernel with out-of-memory kills. If you set a limit but no request, and no default request is applied, Kubernetes uses the limit as the request.\n\nThe QoS class follows from those values. A Pod is Guaranteed when every container has equal, non-zero CPU and memory requests and limits. It is BestEffort when nothing sets a CPU or memory request or limit. Everything else is Burstable. Under node pressure, BestEffort Pods are evicted first, then Burstable, then Guaranteed.\n\nPlacement rules narrow the candidate nodes. The nodeSelector field is the simplest form. Node affinity adds required and preferred rules with richer operators. IgnoredDuringExecution means a running Pod keeps running if node labels change later. Inter-pod affinity and anti-affinity place Pods relative to other Pods within a topology domain set by topologyKey. The docs say they need substantial processing and do not recommend them in clusters larger than several hundred nodes.\n\nTaints work from the node side. NoSchedule blocks new Pods that lack a matching toleration, PreferNoSchedule is a soft version, and NoExecute also evicts running Pods that do not tolerate it. A toleration allows scheduling but does not guarantee it. The node controller adds taints such as not-ready and unreachable automatically when node conditions change.",
+        "keyPoints": [
+          "The scheduler places Pods by requests, and limits are enforced at runtime.",
+          "A container over its CPU limit is throttled, and one over its memory limit can be OOM killed.",
+          "Guaranteed needs equal requests and limits for CPU and memory in every container, and BestEffort is evicted first.",
+          "Node affinity has required and preferred forms, and IgnoredDuringExecution leaves running Pods alone.",
+          "Inter-pod anti-affinity costs scheduling time, and the docs advise against it in large clusters.",
+          "Taints repel and tolerations only permit, while NoExecute also evicts running Pods."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Resource Management for Pods and Containers",
+          "url": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+        },
+        {
+          "title": "Pod Quality of Service Classes",
+          "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+        },
+        {
+          "title": "Assigning Pods to Nodes",
+          "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+        },
+        {
+          "title": "Taints and Tolerations",
+          "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-sch-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which resource values does the kube-scheduler use to decide which node a new Pod fits on?",
+          "options": [
+            "The current CPU and memory usage of each node, as reported by Metrics Server at scheduling time.",
+            "The resource limits of the containers, because limits are the amount a container is guaranteed.",
+            "The resource requests of the containers, compared with what each node can still offer.",
+            "The QoS class of the Pod, with Guaranteed Pods always placed on the emptiest node."
+          ],
+          "answer": 2,
+          "explanation": "The docs say the kube-scheduler uses the requests to decide which node to place the Pod on, and the kubelet reserves at least the requested amount. The limit is a maximum enforced at runtime, not a guarantee.",
+          "source": {
+            "title": "Resource Management for Pods and Containers",
+            "url": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+          }
+        },
+        {
+          "id": "k8s-sch-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "How does Kubernetes enforce a CPU limit compared with a memory limit?",
+          "options": [
+            "CPU above the limit is throttled, while memory above the limit can lead to an out-of-memory kill.",
+            "CPU use above the limit causes an out-of-memory kill, while memory use above the limit is throttled by the kubelet.",
+            "Both limits are enforced by evicting the Pod immediately, and the scheduler then places it on another node.",
+            "Neither limit is enforced at runtime, because limits are only read by the scheduler when it picks a node."
+          ],
+          "answer": 0,
+          "explanation": "The docs state that CPU limits are enforced by CPU throttling and memory limits are enforced by the kernel with out-of-memory kills. They add that a container over its memory limit may not be killed immediately, because the kernel acts when it detects memory pressure.",
+          "source": {
+            "title": "Resource Management for Pods and Containers",
+            "url": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+          }
+        },
+        {
+          "id": "k8s-sch-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Pod has two containers. Container A sets CPU and memory requests equal to its limits. Container B sets only a memory request. What is the Pod's QoS class?",
+          "options": [
+            "Guaranteed, because container A alone has equal requests and limits for CPU and memory.",
+            "BestEffort, because container B sets no CPU request or limit and no memory limit.",
+            "Guaranteed, because Kubernetes assigns the highest class that any single container qualifies for.",
+            "Burstable, because container B fails the Guaranteed criteria while some request or limit is set."
+          ],
+          "answer": 3,
+          "explanation": "Guaranteed requires every container to have equal, non-zero CPU and memory requests and limits. Container B fails that test, so the Pod is not Guaranteed. BestEffort applies only when no container sets any CPU or memory request or limit, so the Pod is Burstable.",
+          "source": {
+            "title": "Pod Quality of Service Classes",
+            "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+          }
+        },
+        {
+          "id": "k8s-sch-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Pod has a toleration that matches the NoSchedule taint on node gpu-1. What does that toleration guarantee?",
+          "options": [
+            "The Pod will be placed on gpu-1 ahead of every untainted node in the cluster.",
+            "The Pod may be scheduled on gpu-1, but it can still be placed elsewhere.",
+            "The Pod is guaranteed never to be evicted from gpu-1 or from any other node.",
+            "The Pod will also tolerate any NoExecute taint that is later added to node gpu-1."
+          ],
+          "answer": 1,
+          "explanation": "The docs say tolerations allow scheduling but do not guarantee it, because the scheduler also evaluates other parameters. To attract Pods to a node, combine the taint with node affinity.",
+          "source": {
+            "title": "Taints and Tolerations",
+            "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+          }
+        },
+        {
+          "id": "k8s-sch-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A web Deployment runs three replicas and all of them landed in one zone. You want them spread across zones, but a full zone must not leave replicas Pending. Which affinity rule do you write, and what costs or pitfalls do you mention?",
+          "modelAnswer": "1. Add podAntiAffinity with a labelSelector that matches the app's own Pods and topologyKey topology.kubernetes.io/zone.\n2. Use the preferred form. The scheduler scores nodes by how well they match and can still place a Pod if no better node exists. A required rule is a hard filter and can leave Pods Pending.\n3. Make sure every node carries the topologyKey label, because anti-affinity needs consistent node labeling.\n4. Mention the cost. Inter-pod affinity needs substantial processing, and the docs do not recommend it in clusters larger than several hundred nodes.",
+          "explanation": "The page defines required as a hard constraint that filters nodes and preferred as a soft constraint that scores nodes. It also warns that every node needs the topologyKey label and that inter-pod rules slow scheduling in large clusters.",
+          "source": {
+            "title": "Assigning Pods to Nodes",
+            "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/"
+          }
+        },
+        {
+          "id": "k8s-sch-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A NoExecute taint is added to a node. A Pod already running there has a matching toleration with tolerationSeconds set to 3600. What happens?",
+          "options": [
+            "The Pod is evicted immediately, because tolerationSeconds only affects how new Pods are scheduled.",
+            "The Pod stays bound indefinitely, because any matching toleration cancels the NoExecute effect.",
+            "The Pod stays bound for 3600 seconds, and it is not evicted if the taint is removed sooner.",
+            "The Pod is evicted after 3600 seconds even if the taint has been removed in the meantime."
+          ],
+          "answer": 2,
+          "explanation": "For NoExecute, a toleration with tolerationSeconds keeps the Pod bound for that long after the taint is added. A toleration without tolerationSeconds keeps it bound indefinitely. If the taint is removed before the time passes, the Pod is not evicted.",
+          "source": {
+            "title": "Taints and Tolerations",
+            "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-autoscaling",
+      "title": "Autoscaling: HPA, VPA and Karpenter",
+      "lesson": {
+        "body": "The HorizontalPodAutoscaler (HPA) is part of core Kubernetes. A controller in the control plane checks metrics at an interval that defaults to 15 seconds and changes the replica count of a workload such as a Deployment or StatefulSet. It does not apply to objects that cannot be scaled, such as a DaemonSet. The core calculation is that desired replicas equals the ceiling of current replicas times the current metric value divided by the desired metric value.\n\nFor resource metrics with a utilization target, the percentage is measured against the container resource requests. If some containers lack the relevant request, utilization is undefined and the autoscaler takes no action for that metric. Resource metrics usually come from Metrics Server, which is launched separately. The controller skips scaling when the ratio is within a tolerance of 0.1 by default. For scale-down it picks the highest recommendation within a window that defaults to 5 minutes.\n\nThe VerticalPodAutoscaler (VPA) adjusts CPU and memory requests and limits instead. It is a custom resource that must be installed separately, and it has a recommender, an updater and an admission controller. Update modes include Off (recommendations only), Initial (set at Pod creation), Recreate (evict and recreate) and InPlaceOrRecreate (resize in place when possible, otherwise evict). Auto is deprecated and behaves like Recreate.\n\nNode autoscalers add capacity when Pods cannot be scheduled. Cluster Autoscaler and Karpenter are the two sponsored by SIG Autoscaling. Karpenter acts on unschedulable Pods, manages each instance directly rather than through node groups, and is configured with NodePools and, on AWS, EC2NodeClasses. It also consolidates, replaces drifted nodes and handles interruptions. Node autoscalers do not directly take real Pod usage into account, so requests drive their decisions.",
+        "keyPoints": [
+          "The HPA changes replica counts, and its utilization targets are relative to container requests.",
+          "Without the relevant request, the HPA takes no action for that metric.",
+          "A tolerance of 0.1 and a 5-minute scale-down window by default reduce flapping.",
+          "The VPA is a separate add-on that changes requests, and Off mode only produces recommendations.",
+          "Karpenter reacts to unschedulable Pods and launches nodes within NodePool constraints.",
+          "Node autoscalers do not directly take real Pod usage into account, so requests drive their decisions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Horizontal Pod Autoscaling",
+          "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+        },
+        {
+          "title": "Vertical Pod Autoscaling",
+          "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/"
+        },
+        {
+          "title": "Node Autoscaling",
+          "url": "https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/"
+        },
+        {
+          "title": "Karpenter Concepts",
+          "url": "https://karpenter.sh/docs/concepts/"
+        },
+        {
+          "title": "Karpenter NodePools",
+          "url": "https://karpenter.sh/docs/concepts/nodepools/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-as-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "An HPA has a CPU utilization target of 60 percent. Relative to what is that percentage calculated?",
+          "options": [
+            "The CPU limit of each container, because the limit is the ceiling the Pod can reach.",
+            "The CPU request of the containers in each Pod, averaged across the targeted Pods.",
+            "The total allocatable CPU of the node that hosts each Pod, averaged across all nodes.",
+            "The highest CPU usage seen for that Pod over the previous five minutes of metrics."
+          ],
+          "answer": 1,
+          "explanation": "For resource metrics with a target utilization, the HPA calculates utilization as a percentage of the equivalent resource request on the containers in each Pod, then takes the mean across the targeted Pods.",
+          "source": {
+            "title": "Horizontal Pod Autoscaling",
+            "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+          }
+        },
+        {
+          "id": "k8s-as-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "An HPA targets 70 percent CPU utilization for a Deployment, but none of its containers sets a CPU request or limit. What happens for the CPU metric?",
+          "options": [
+            "The HPA falls back to the CPU usage of the node as its reference value.",
+            "The HPA assumes a default request of 100 millicores per container and scales normally.",
+            "Utilization is undefined, so the autoscaler takes no action for that metric.",
+            "The Deployment is rejected, because an HPA cannot be created for containers that have no CPU requests."
+          ],
+          "answer": 2,
+          "explanation": "The docs say that if the Pod's containers lack the relevant resource request, CPU utilization for the Pod is not defined and the autoscaler takes no action for that metric. Setting requests is therefore a prerequisite for utilization-based HPA.",
+          "source": {
+            "title": "Horizontal Pod Autoscaling",
+            "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+          }
+        },
+        {
+          "id": "k8s-as-03",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You want to read the VPA's recommendations for a Deployment without letting the VPA change any Pod. Which update mode do you choose?",
+          "options": [
+            "Initial, because it only records recommendations and never touches Pods.",
+            "InPlaceOrRecreate, because it resizes Pods in place and never evicts them.",
+            "Auto, because it applies a recommendation only when the Pod is created.",
+            "Off, because recommendations are generated but not applied."
+          ],
+          "answer": 3,
+          "explanation": "In Off mode the recommender still produces recommendations, which you can read in the VPA status, but nothing is applied. Initial sets requests when Pods are created, Recreate evicts Pods, InPlaceOrRecreate resizes in place but falls back to eviction, and Auto is deprecated and behaves like Recreate.",
+          "source": {
+            "title": "Vertical Pod Autoscaling",
+            "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/"
+          }
+        },
+        {
+          "id": "k8s-as-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A traffic spike ends and load drops sharply. By default, how does the HPA avoid shrinking the Deployment too eagerly?",
+          "options": [
+            "It picks the highest recommendation within a window, 5 minutes by default for scale-down.",
+            "It waits until the node autoscaler has consolidated the underused nodes before removing replicas.",
+            "It never scales below the peak replica count recorded during the previous 24 hours.",
+            "It scales down only when the VPA confirms that the Pod requests can be lowered."
+          ],
+          "answer": 0,
+          "explanation": "Before scaling, the HPA records the recommendation and considers all recommendations within a configurable window, choosing the highest. The downscale stabilization option defaults to 5 minutes.",
+          "source": {
+            "title": "Horizontal Pod Autoscaling",
+            "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+          }
+        },
+        {
+          "id": "k8s-as-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "The HPA scaled a Deployment from 4 to 12 replicas on an EKS cluster, but 6 Pods stay Pending and Karpenter launches no nodes. How do you investigate?",
+          "modelAnswer": "1. Compare the Pending Pods' nodeSelector, node affinity, topology spread and tolerations with the NodePool requirements and taints. If there is no overlap, no nodes are launched.\n2. Check the NodePool limits for cpu and memory. Once a limit is exceeded, Karpenter stops provisioning until nodes are terminated.\n3. Check capacity types. A spot-only NodePool never launches on-demand capacity, so Pods stay pending.\n4. With several NodePools, check weights. Karpenter falls back to lower-weight pools only when the higher one cannot be used.",
+          "explanation": "The NodePools page states that Karpenter combines NodePool requirements with Pod constraints and launches nothing without overlap. It also covers limits, capacity-type fallback and weights. Each check maps to one documented reason for no launch.",
+          "source": {
+            "title": "Karpenter NodePools",
+            "url": "https://karpenter.sh/docs/concepts/nodepools/"
+          }
+        },
+        {
+          "id": "k8s-as-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A cost review finds that a node autoscaler keeps nodes running although the Pods on them use little CPU. Which statement explains this?",
+          "options": [
+            "Node autoscalers use real CPU and memory usage averaged across the cluster, and that average stays above the removal threshold.",
+            "Node autoscalers only remove nodes that are completely empty, DaemonSet Pods included.",
+            "Provisioning and consolidation consider Pod requests, not real usage, so oversized requests keep nodes.",
+            "Node autoscalers use Pod limits, not requests, so low CPU use makes no difference to their decisions."
+          ],
+          "answer": 2,
+          "explanation": "The docs say node autoscalers do not directly take real Pod usage into account and that consolidation, like provisioning, only considers requests. A node counts as empty if only DaemonSet and static Pods run on it, and removing non-empty nodes is possible but disruptive.",
+          "source": {
+            "title": "Node Autoscaling",
+            "url": "https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-rbac-pss",
+      "title": "RBAC and Pod Security Standards",
+      "lesson": {
+        "body": "Kubernetes RBAC grants permissions through four objects. A Role sets permissions within one namespace. A ClusterRole is not namespaced, so it can define permissions on cluster-scoped resources or on namespaced resources across all namespaces. A RoleBinding grants a role to subjects (users, groups or service accounts) within one namespace, and a ClusterRoleBinding grants it cluster-wide. A RoleBinding may also reference a ClusterRole, which binds that ClusterRole to the namespace of the RoleBinding only.\n\nRBAC permissions are purely additive: there are no deny rules. The docs warn that wildcards in resources and verbs can silently grant access to resources added later, and they call for least privilege with specific resources and verbs. The roleRef of a binding cannot be changed after creation, so you delete and recreate the binding. To prevent escalation, you can create or update a role only if you already hold all its permissions or have the escalate verb, and you can create a binding only if you hold the role's permissions or have the bind verb. Default policies give no permissions to service accounts outside kube-system (beyond discovery roles), and granting a role to an application-specific service account is the documented best practice.\n\nPod Security Standards define three profiles. Privileged is unrestricted. Baseline prevents known privilege escalations, for example by disallowing host namespaces, privileged containers and hostPath volumes. Restricted follows current hardening best practices and includes everything from Baseline. The built-in Pod Security admission controller applies a level per namespace through labels of the form pod-security.kubernetes.io/MODE: LEVEL. The modes are enforce (reject the pod), audit (add an audit annotation) and warn (show the user a warning). Audit and warn apply to workload resources such as Deployments, but enforce applies only to the resulting pods.",
+        "keyPoints": [
+          "Role is namespaced, ClusterRole is not; a RoleBinding to a ClusterRole grants it only in the binding's namespace.",
+          "RBAC is additive with no deny rules, so narrow what you grant instead.",
+          "Avoid wildcards in rules; the docs recommend least privilege with specific resources and verbs.",
+          "Creating roles or bindings needs the permissions themselves, or the escalate or bind verb.",
+          "Pod Security profiles: Privileged, Baseline, Restricted (Restricted includes all of Baseline).",
+          "Namespace labels set the mode (enforce, audit, warn); enforce applies to pods, not to Deployments."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Using RBAC Authorization",
+          "url": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+        },
+        {
+          "title": "Pod Security Standards",
+          "url": "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+        },
+        {
+          "title": "Pod Security Admission",
+          "url": "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-sec-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A user has two RBAC bindings, and you want to block that user from deleting Secrets without touching the other grants. Which statement about RBAC rules is correct?",
+          "options": [
+            "Permissions are purely additive, so you cannot deny a verb and must grant only what is needed",
+            "A rule with an explicit deny effect on the Secrets resource overrides every allow granted by any other binding",
+            "A ClusterRoleBinding always takes priority over a RoleBinding when the two grants for the same user conflict",
+            "The most recently created binding replaces the earlier ones for that user, so the newest rules decide the result"
+          ],
+          "answer": 0,
+          "explanation": "The RBAC documentation states that permissions are purely additive and there are no deny rules. To restrict a user you remove or narrow the grants instead.",
+          "source": {
+            "title": "Using RBAC Authorization",
+            "url": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+          }
+        },
+        {
+          "id": "k8s-sec-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A RoleBinding in the namespace dev references the ClusterRole named view and names a user as its subject. What access does the user get?",
+          "options": [
+            "Read access to the matching resources in every namespace, because the referenced role is a ClusterRole",
+            "No access at all, because a RoleBinding may only reference a Role that lives in the same namespace",
+            "Read access in every namespace that also contains a RoleBinding naming the same user as a subject",
+            "The permissions of that ClusterRole, applied only within the namespace dev where the binding lives"
+          ],
+          "answer": 3,
+          "explanation": "A RoleBinding can reference a ClusterRole and bind it to the namespace of the RoleBinding. To grant it in all namespaces you would use a ClusterRoleBinding.",
+          "source": {
+            "title": "Using RBAC Authorization",
+            "url": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+          }
+        },
+        {
+          "id": "k8s-sec-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Which requirement does the Restricted Pod Security profile add on top of what Baseline already requires?",
+          "options": [
+            "Privileged containers must be disallowed, because they disable most security mechanisms of the container",
+            "Containers must run as non-root and must not allow privilege escalation",
+            "Sharing the host network, host PID and host IPC namespaces with the pod must be disallowed",
+            "Host ports must be disallowed or limited to a known list, so that pods cannot bind ports on the node freely"
+          ],
+          "answer": 1,
+          "explanation": "Privileged containers, host namespaces and hostPath volumes are already Baseline controls. Restricted is cumulative on Baseline and adds, among others, that containers must run as non-root users and that privilege escalation must not be allowed (allowPrivilegeEscalation set to false).",
+          "source": {
+            "title": "Pod Security Standards",
+            "url": "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+          }
+        },
+        {
+          "id": "k8s-sec-04",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A platform team wants to delegate creating RoleBindings without letting delegates grant themselves cluster-admin. Which statement about the RBAC escalation checks is correct?",
+          "options": [
+            "Any user allowed to create RoleBindings can bind any ClusterRole, because binding does not change what the role contains",
+            "Only members of the system:masters group can create RoleBindings, because every binding is treated as a super-user grant",
+            "A user can create a RoleBinding only if they already hold all permissions in the referenced role, or may use the bind verb on it",
+            "A user needs the escalate verb on the referenced role to create a binding, and the bind verb is used only for editing roles"
+          ],
+          "answer": 2,
+          "explanation": "Per the docs, creating or updating a binding requires that you already have all permissions in the referenced role at the same scope, or that you are authorized for the bind verb on that role. The escalate verb applies to creating or updating Roles and ClusterRoles. The docs show a ClusterRole that allows creating RoleBindings and binding only admin, edit and view through resourceNames.",
+          "source": {
+            "title": "Using RBAC Authorization",
+            "url": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+          }
+        },
+        {
+          "id": "k8s-sec-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A CI pipeline running in the namespace ci must deploy Deployments into the namespace shop. A colleague suggests binding the CI service account to cluster-admin with a ClusterRoleBinding because it is quick. How do you grant access instead?",
+          "modelAnswer": "Create a dedicated service account for the pipeline, because the docs name an application-specific service account as the best practice. In shop, create a Role listing only the resources and verbs the pipeline needs, for example deployments with get, create, update and patch, and no wildcards. Create a RoleBinding in shop that references that Role and names the service account in ci as the subject. The grant then applies only in shop. If the roleRef later needs to change, delete and recreate the binding, since roleRef cannot be edited.",
+          "explanation": "The RBAC docs recommend least privilege with specific resources and verbs and warn about wildcards. A RoleBinding limits the grant to one namespace, and cluster-admin in a ClusterRoleBinding gives full control over every resource in all namespaces.",
+          "source": {
+            "title": "Using RBAC Authorization",
+            "url": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+          }
+        },
+        {
+          "id": "k8s-sec-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A namespace has the labels pod-security.kubernetes.io/enforce=baseline and pod-security.kubernetes.io/warn=restricted. A user applies a Deployment whose pod template meets Baseline but not Restricted. What happens?",
+          "options": [
+            "The Deployment is created and the user sees a warning, and its pods are admitted because they meet the enforced level",
+            "The Deployment is rejected, because the stricter warn level always wins over the enforce level on the namespace",
+            "The Deployment is created without any message, because warn mode applies only to pods and never to workload resources",
+            "The Deployment is rejected, because enforce mode evaluates workload resources such as Deployments against the baseline level"
+          ],
+          "answer": 0,
+          "explanation": "Warn mode produces a user-facing warning but allows the request, and both audit and warn are applied to workload resources. Enforce is not applied to workload resources, only to the resulting pods, and these pods meet Baseline.",
+          "source": {
+            "title": "Pod Security Admission",
+            "url": "https://kubernetes.io/docs/concepts/security/pod-security-admission/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-helm-kustomize",
+      "title": "Helm and Kustomize",
+      "lesson": {
+        "body": "Helm packages Kubernetes manifests as charts. A chart is a directory with Chart.yaml (apiVersion, name and version are required), values.yaml with default configuration, and a templates directory whose files pass through Helm's template engine. The appVersion field is informational. A chart can depend on other charts, which helm dependency update downloads into the charts directory. Helm 3 ships with no default chart repository, so you add one with helm repo add.\n\nA release is the object Helm creates when a chart is installed, and it has a name. Each install, upgrade or rollback increments the release revision, starting at 1, and helm history lists the revisions. Rolling back returns to an earlier revision, and the rollback itself creates a new revision. Helm uninstall removes the release and, in Helm 3, its record, so an uninstalled release cannot be rolled back unless you used --keep-history. Values you supply override the chart defaults: with -f the rightmost file wins, and --set values are merged into the values files with higher precedence. The --dry-run flag simulates an install without persisting changes and prints the generated manifests.\n\nKustomize customizes Kubernetes objects through a kustomization file. Kubectl supports it: kubectl kustomize DIR renders the result and kubectl apply -k DIR applies it. A base is a directory with a kustomization.yaml. An overlay is a directory whose kustomization refers to other kustomization directories, for example dev and prod overlays that list the base under resources and add different name prefixes. A base has no knowledge of its overlays. Patches (strategic merge or JSON 6902) change fields, the images field changes an image name, tag or digest without a patch, and configMapGenerator appends a content hash to the generated name while references in a Deployment are rewritten automatically.",
+        "keyPoints": [
+          "A Helm chart holds Chart.yaml, values.yaml and templates; installing a chart creates a named release.",
+          "Every install, upgrade and rollback creates a new revision; rollback does not rewrite history.",
+          "Value precedence: rightmost -f file wins, and --set beats the values files.",
+          "Kustomize is configured with a kustomization.yaml and applied with kubectl apply -k.",
+          "Base and overlay: an overlay references the base, and the base does not know its overlays.",
+          "Generated ConfigMaps get a content-hash suffix, and Deployment references are updated for you."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Using Helm",
+          "url": "https://helm.sh/docs/intro/using_helm/"
+        },
+        {
+          "title": "Charts",
+          "url": "https://helm.sh/docs/topics/charts/"
+        },
+        {
+          "title": "helm install",
+          "url": "https://helm.sh/docs/helm/helm_install/"
+        },
+        {
+          "title": "Declarative Management of Kubernetes Objects Using Kustomize",
+          "url": "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-pkg-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "In Helm, what is a release?",
+          "options": [
+            "A packaged directory of templates and default values that can be shared through a chart repository",
+            "The record Helm creates when a chart is installed, with a name and numbered revisions",
+            "A named source of charts that you add to your client with a command such as helm repo add",
+            "A YAML file of overrides that you pass to an install or upgrade to change the chart defaults"
+          ],
+          "answer": 1,
+          "explanation": "Installing a chart creates a release object with a name, and each install, upgrade or rollback increments its revision number. The package is the chart, the source of charts is a repository, and the overrides file is a values file.",
+          "source": {
+            "title": "Using Helm",
+            "url": "https://helm.sh/docs/intro/using_helm/"
+          }
+        },
+        {
+          "id": "k8s-pkg-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A helm upgrade command passes -f prod.yaml, and prod.yaml sets replicaCount to 3. The same command also passes --set replicaCount=5. Which value does the release use?",
+          "options": [
+            "Five, because --set values are merged into the values files with higher precedence",
+            "Three, because a values file always wins over anything given on the command line",
+            "The value in the chart's own values.yaml, because the two overrides cancel each other out",
+            "The command fails, because Helm refuses to combine --set with a values file in one command"
+          ],
+          "answer": 0,
+          "explanation": "The Helm docs state that when both are used, --set values are merged into --values with higher precedence. Among several -f files, the rightmost file wins.",
+          "source": {
+            "title": "Using Helm",
+            "url": "https://helm.sh/docs/intro/using_helm/"
+          }
+        },
+        {
+          "id": "k8s-pkg-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A release has revisions 1, 2 and 3. You run helm rollback web 1. What does helm history show afterwards?",
+          "options": [
+            "Only revision 1, because rolling back deletes every revision that came after the target",
+            "Revisions 1, 2 and 3 unchanged, because a rollback only moves a pointer to revision 1",
+            "A new revision 4 that restores revision 1's configuration, with the earlier revisions kept",
+            "Revisions 1 and 2 only, because rolling back removes just the most recent failed revision"
+          ],
+          "answer": 2,
+          "explanation": "Each install, upgrade or rollback increments the revision number, and the rollback itself creates a new revision.",
+          "source": {
+            "title": "Using Helm",
+            "url": "https://helm.sh/docs/intro/using_helm/"
+          }
+        },
+        {
+          "id": "k8s-pkg-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which statement about a Kustomize base and its overlays is correct?",
+          "options": [
+            "The base must list every overlay that uses it in its own kustomization.yaml before overlays can be built",
+            "An overlay is a full copy of the base files, so edits to the base never reach the overlay",
+            "A base can be used by only one overlay, because the overlay takes ownership of the base resources",
+            "The base has no knowledge of its overlays and can be reused by several overlays such as dev and prod"
+          ],
+          "answer": 3,
+          "explanation": "A base is a directory with a kustomization.yaml. An overlay is a directory whose kustomization refers to other kustomization directories. The base has no knowledge of an overlay and can be used in multiple overlays.",
+          "source": {
+            "title": "Declarative Management of Kubernetes Objects Using Kustomize",
+            "url": "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+          }
+        },
+        {
+          "id": "k8s-pkg-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A kustomization generates a ConfigMap with configMapGenerator under the name app-config. A Deployment in the same kustomization mounts a ConfigMap named app-config. What does Kustomize do when it renders the output?",
+          "options": [
+            "It leaves the name app-config unchanged in the Deployment and fails if a hash was appended to the generated ConfigMap",
+            "It replaces the name in the Deployment with the generated name, which carries a content-hash suffix",
+            "It requires you to copy the generated name with the hash into the Deployment by hand after each change",
+            "It drops the hash from the generated ConfigMap so the Deployment can keep using the plain name"
+          ],
+          "answer": 1,
+          "explanation": "The Kustomize page says that a generated name gets a hash suffix and that Kustomize automatically replaces the generator name in the Deployment with the generated name. The hash changes when the source data changes.",
+          "source": {
+            "title": "Declarative Management of Kubernetes Objects Using Kustomize",
+            "url": "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
+          }
+        },
+        {
+          "id": "k8s-pkg-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "You ran helm upgrade on a production release at 14:00 and error rates rose. Walk through how you recover and what Helm guarantees about the history.",
+          "modelAnswer": "First run helm history on the release to list revisions and identify the last good one. Then run helm rollback with the release name and that revision number. The rollback creates a new revision rather than erasing the bad one, so the history stays complete. Check that the workloads become ready; the --wait and --timeout options (default timeout 5m0s) apply to rollback too. Do not uninstall to recover: uninstall removes the release record by default, and an uninstalled release cannot be rolled back unless --keep-history was used.",
+          "explanation": "The Helm docs describe helm history, helm rollback creating a new revision, the --wait and --timeout options for install, upgrade and rollback, and the loss of rollback ability after uninstall.",
+          "source": {
+            "title": "Using Helm",
+            "url": "https://helm.sh/docs/intro/using_helm/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "k8s-troubleshooting",
+      "title": "Troubleshooting: CrashLoopBackOff, Pending, OOMKilled, ImagePullBackOff",
+      "lesson": {
+        "body": "Start with kubectl describe pod. It shows the state of each container, the restart count and recent events, and the next step depends on the symptom.\n\nPending means the pod cannot be scheduled onto a node, generally because of insufficient resources of some type. The scheduler messages in the describe output say why. Fixes include deleting pods, adjusting resource requests or adding nodes. A memory request larger than any node can supply leaves the pod Pending, with a FailedScheduling event about insufficient memory.\n\nImagePullBackOff means a container could not start because its image could not be pulled, for example because of an invalid image name or a private registry without an imagePullSecret. The BackOff part means Kubernetes keeps retrying with an increasing delay, up to 300 seconds. Check the image name, check that the image was pushed, and try pulling it manually. An imagePullSecret must be a Secret in the same namespace as the pod.\n\nCrashLoopBackOff appears in the Status column of kubectl when a pod fails to start repeatedly. It is a display field, not a pod phase. With the default restartPolicy of Always, the kubelet restarts the container with exponential backoff (10s, 20s, 40s and so on) capped at 300 seconds, and it resets the timer after the container runs 10 minutes without problems. Read the earlier crash with kubectl logs POD -c CONTAINER --previous. An ephemeral debug container helps when a container has crashed or its image has no debugging tools.\n\nOOMKilled means a container that keeps using memory beyond its limit was terminated. The kubelet restarts it if it can be restarted, so the restart count climbs. The last state shows the reason OOMKilled, and the docs example shows exit code 137.",
+        "keyPoints": [
+          "Always begin with kubectl describe pod: container state, restart count and events.",
+          "Pending: not scheduled, usually insufficient resources; read the scheduler messages.",
+          "ImagePullBackOff: wrong name, missing image or missing imagePullSecret; retry delay caps at 300 seconds.",
+          "CrashLoopBackOff: restart delay 10s, 20s, 40s and so on up to 300 seconds; read logs with --previous.",
+          "OOMKilled: the container exceeded its memory limit; check the last state for reason and exit code.",
+          "A memory request is a guarantee, not a cap; exceeding the limit is what gets a container killed."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Debug Pods",
+          "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+        },
+        {
+          "title": "Images",
+          "url": "https://kubernetes.io/docs/concepts/containers/images/"
+        },
+        {
+          "title": "Pod Lifecycle",
+          "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+        },
+        {
+          "title": "Debug Running Pods",
+          "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+        },
+        {
+          "title": "Assign Memory Resources to Containers and Pods",
+          "url": "https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "k8s-ts-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A pod is stuck in Pending and kubectl describe shows scheduler messages. What does Pending point to in this case?",
+          "options": [
+            "The pod cannot be scheduled onto a node, generally because of insufficient resources",
+            "The pod was scheduled, but the kubelet cannot pull its container image from the registry",
+            "The container started and then exited with a non-zero status, so the kubelet is restarting it",
+            "The container exceeded its memory limit, so the kubelet terminated it and is waiting to restart it"
+          ],
+          "answer": 0,
+          "explanation": "The debug guide says a pod stuck in Pending cannot be scheduled onto a node, generally because of insufficient resources, and the scheduler messages in the describe output explain why. Image pull problems show up as Waiting for a pod that has been scheduled.",
+          "source": {
+            "title": "Debug Pods",
+            "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+          }
+        },
+        {
+          "id": "k8s-ts-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A pod shows ImagePullBackOff. What does the BackOff part of the status tell you?",
+          "options": [
+            "The kubelet has given up on the image and will never try to pull it again until you recreate the pod",
+            "The Deployment has rolled back to the previous revision because the new image could not be pulled",
+            "Kubernetes keeps trying to pull the image, with an increasing delay between attempts",
+            "The registry is throttling the node, and the pull will resume once the registry rate limit resets"
+          ],
+          "answer": 2,
+          "explanation": "The images page says the BackOff part indicates that Kubernetes will keep trying to pull the image, with an increasing back-off delay, up to a compiled-in limit of 300 seconds.",
+          "source": {
+            "title": "Images",
+            "url": "https://kubernetes.io/docs/concepts/containers/images/"
+          }
+        },
+        {
+          "id": "k8s-ts-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A container keeps crashing under the default restartPolicy. How does the kubelet space out the restarts?",
+          "options": [
+            "With exponential backoff capped at 300 seconds, reset after 10 minutes without problems",
+            "It adds 10 seconds per restart, in a straight line, and stops restarting after 10 minutes in total",
+            "It restarts at a fixed interval of 10 seconds, forever, so a crashing container never waits longer",
+            "With exponential backoff and no upper limit, reset only when the pod is deleted and created again"
+          ],
+          "answer": 0,
+          "explanation": "The pod lifecycle page says the kubelet restarts containers with an exponential backoff delay (10s, 20s, 40s and so on) capped at 300 seconds, and that it resets the timer once a container has run for 10 minutes without problems.",
+          "source": {
+            "title": "Pod Lifecycle",
+            "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+          }
+        },
+        {
+          "id": "k8s-ts-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A container in a pod has crashed and restarted, and you want the log of the run that crashed. What does the Kubernetes debugging guide suggest?",
+          "options": [
+            "Run kubectl describe pod with the --previous flag, which prints the earlier container's output as events",
+            "Run kubectl exec into the pod and read the crash output from the log files of the failed process",
+            "Run kubectl debug against the node and read the kubelet log for the crashed container",
+            "Run kubectl logs for the pod and container with the --previous flag to see the earlier container's log"
+          ],
+          "answer": 3,
+          "explanation": "The guide says that if a container has previously crashed, you can access the previous container's crash log with kubectl logs POD -c CONTAINER --previous.",
+          "source": {
+            "title": "Debug Running Pods",
+            "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+          }
+        },
+        {
+          "id": "k8s-ts-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A pod sets a memory request of 50Mi and a limit of 100Mi, and its process tries to allocate 250M. The pod shows OOMKilled and a growing restart count. Which statement is correct?",
+          "options": [
+            "The kubelet killed it because usage went above the request, since any use over the request is not allowed",
+            "It was terminated for exceeding its memory limit, and the kubelet restarts it as for any failure",
+            "The scheduler evicted the pod because the node had no free memory, and it will be rescheduled elsewhere",
+            "The pod will stay Pending, because a limit smaller than the allocation prevents the container from being created"
+          ],
+          "answer": 1,
+          "explanation": "A container may exceed its memory request if the node has memory available, but it may not use more than its limit. When it goes beyond the limit it is terminated, and if it can be restarted the kubelet restarts it, so the cycle repeats and the restart count grows.",
+          "source": {
+            "title": "Assign Memory Resources to Containers and Pods",
+            "url": "https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/"
+          }
+        },
+        {
+          "id": "k8s-ts-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "After a deploy, some new pods are Pending and others are stuck Waiting, while the old pods still run. You are on call. How do you triage?",
+          "modelAnswer": "Run kubectl describe on a pod of each kind and read the container state and events. For Pending pods, read the scheduler messages: the pod cannot be scheduled, usually because CPU or memory is exhausted, so delete pods, lower resource requests or add nodes. A hostPort limits the pod count to the node count, so prefer a Service. For Waiting pods the pod is scheduled but cannot start, most often an image pull failure: check the image name, that the image was pushed, and that a manual pull works. If pods start and then fail, move on to the methods for debugging running pods.",
+          "explanation": "The Debug Pods guide starts with kubectl describe and separates Pending (cannot be scheduled, usually insufficient resources, hostPort limits) from Waiting (scheduled but cannot run, most commonly an image pull failure). For crashing pods it points to the running-pod debugging methods.",
+          "source": {
+            "title": "Debug Pods",
+            "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+          }
+        },
+        {
+          "id": "k8s-ts-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A service pod restarts every few minutes and its RESTARTS count keeps climbing. You suspect memory. How do you confirm, and what are your options?",
+          "modelAnswer": "Get the pod as YAML and read the container's lastState: a terminated state with reason OOMKilled (the docs example shows exit code 137) confirms the memory limit was exceeded. Compare actual usage, for example from kubectl top pod, with the configured limit. Then either raise the limit or reduce the application's memory use. Remember that the request is only a guarantee used for scheduling, and the limit is what gets a container terminated. If you raise the request too far, no node may fit the pod and it stays Pending with a FailedScheduling event for insufficient memory.",
+          "explanation": "The memory resources task shows the OOMKilled status with a rising restart count, the lastState with reason OOMKilled and exit code 137, kubectl top pod usage compared with limits, and the Pending result when a request exceeds node capacity.",
+          "source": {
+            "title": "Assign Memory Resources to Containers and Pods",
+            "url": "https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}
