@@ -23,3 +23,22 @@ test("the index is always within range, even before the epoch day", () => {
 test("an empty question list gives index 0, not NaN", () => {
   assert.equal(dailyIndex("2026-12-07", 0), 0);
 });
+
+import { defaultState } from "../www/lib/progress.js";
+import { answerDaily } from "../www/lib/daily.js";
+
+test("a daily answer is recorded against the day the question was shown, even if midnight passed", () => {
+  const s = answerDaily(defaultState(), "q1", true, "2026-12-07", "2026-12-08");
+  assert.equal(s.daily["2026-12-07"], 1);
+  assert.equal(s.daily["2026-12-08"], undefined);
+  assert.equal(s.xp, 30);
+  assert.equal(s.lastDay, "2026-12-08");
+  assert.equal(s.streak, 1);
+});
+
+test("a missed daily answer is noted as missed against the shown day and still earns 10 xp", () => {
+  const s = answerDaily(defaultState(), "q1", false, "2026-12-07", "2026-12-07");
+  assert.equal(s.daily["2026-12-07"], 0);
+  assert.equal(s.missed.q1, "2026-12-07");
+  assert.equal(s.xp, 10);
+});

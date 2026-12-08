@@ -1,8 +1,17 @@
 // Loads topic files listed in content/index.json. A bad file is skipped and reported; the rest still load.
+const isObj = (v) => v !== null && typeof v === "object";
+const isQuestion = (q) =>
+  isObj(q) && typeof q.id === "string" && typeof q.prompt === "string" && typeof q.source?.url === "string" &&
+  (q.type === "mcq"
+    ? Array.isArray(q.options) && Number.isInteger(q.answer) && q.options[q.answer] !== undefined
+    : q.type === "scenario" && typeof q.modelAnswer === "string");
+const isSubtopic = (s) =>
+  isObj(s) && typeof s.id === "string" && typeof s.title === "string" &&
+  isObj(s.lesson) && typeof s.lesson.body === "string" && Array.isArray(s.lesson.keyPoints) &&
+  Array.isArray(s.sources) && Array.isArray(s.questions) && s.questions.every(isQuestion);
 const isTopic = (t) =>
-  t !== null && typeof t === "object" && typeof t.id === "string" && typeof t.title === "string" &&
-  Array.isArray(t.subtopics) &&
-  t.subtopics.every((s) => s && typeof s.id === "string" && Array.isArray(s.questions));
+  isObj(t) && typeof t.id === "string" && typeof t.title === "string" &&
+  Array.isArray(t.subtopics) && t.subtopics.every(isSubtopic);
 
 export const DRAFT_NOTE = "draft, not shown yet";
 

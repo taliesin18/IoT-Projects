@@ -98,3 +98,32 @@ test("the shipped content index lists only files the validator accepts", async (
     if (topic.status !== "draft") assert.deepEqual(validateTopic(topic, file), [], file);
   }
 });
+
+test("a topic with a junk question entry is skipped and the rest still load", async () => {
+  const withNull = structuredClone(good);
+  withNull.id = "bad-null";
+  withNull.subtopics[0].questions.push(null);
+  const noSource = structuredClone(good);
+  noSource.id = "bad-source";
+  delete noSource.subtopics[0].questions[0].source;
+  const noLesson = structuredClone(good);
+  noLesson.id = "bad-lesson";
+  delete noLesson.subtopics[0].lesson;
+  const noOptions = structuredClone(good);
+  noOptions.id = "bad-options";
+  const mcq = noOptions.subtopics[0].questions.find((q) => q.type === "mcq");
+  delete mcq.options;
+  const content = await loadContent(fakeFetch({
+    ...index("01-good.json", "02-null.json", "03-source.json", "04-lesson.json", "05-options.json"),
+    "content/01-good.json": good,
+    "content/02-null.json": withNull,
+    "content/03-source.json": noSource,
+    "content/04-lesson.json": noLesson,
+    "content/05-options.json": noOptions,
+  }));
+  assert.equal(content.topics.length, 1);
+  assert.equal(content.errors.length, 4);
+  for (const f of ["02-null", "03-source", "04-lesson", "05-options"]) {
+    assert.ok(content.errors.some((e) => e.includes(f)), f);
+  }
+});

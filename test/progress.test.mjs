@@ -116,3 +116,20 @@ test("currentStreak is 0 once a day was skipped, and for a new user", () => {
 test("currentStreak holds when the clock moved backwards", () => {
   assert.equal(currentStreak({ ...defaultState(), streak: 5, lastDay: "2026-12-10" }, "2026-12-07"), 5);
 });
+
+test("loadState drops junk entries inside the saved maps and keeps valid ones", () => {
+  const raw = JSON.stringify({
+    xp: 5,
+    notes: { good: { text: "hi", updated: "2026-12-01" }, nul: null, noText: { updated: "2026-12-01" }, num: 4 },
+    cards: { good: { box: 2, due: "2026-12-09" }, nul: null, neg: { box: -3, due: "2026-12-09" }, noDue: { box: 1 }, big: { box: 9, due: "2026-12-09" } },
+    missed: { good: "2026-12-01", nul: null, obj: {} },
+    daily: { "2026-12-01": 1, "2026-12-02": null, "2026-12-03": "x" },
+    learned: { good: "2026-12-01", nul: null, obj: {} },
+  });
+  const s = loadState(raw);
+  assert.deepEqual(Object.keys(s.notes), ["good"]);
+  assert.deepEqual(Object.keys(s.cards), ["good"]);
+  assert.deepEqual(Object.keys(s.missed), ["good"]);
+  assert.deepEqual(Object.keys(s.daily), ["2026-12-01"]);
+  assert.deepEqual(Object.keys(s.learned), ["good"]);
+});

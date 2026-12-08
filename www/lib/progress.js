@@ -15,6 +15,16 @@ export const defaultState = () => ({
 
 const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isCount = (v) => Number.isFinite(v) && v >= 0;
+const isDay = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+// What a valid entry looks like in each saved map. Entries of any other shape are dropped on load.
+const ENTRY_OK = {
+  daily: (v) => v === 0 || v === 1,
+  learned: isDay,
+  missed: isDay,
+  cards: (v) => isMap(v) && Number.isInteger(v.box) && v.box >= 1 && v.box <= 5 && isDay(v.due), // 5 = number of Leitner boxes
+  notes: (v) => isMap(v) && typeof v.text === "string" && typeof v.updated === "string",
+};
 
 // Keeps every field that has the right shape and defaults the rest, so old or damaged data never crashes the app.
 export function loadState(raw) {
@@ -28,9 +38,9 @@ export function loadState(raw) {
   if (!isMap(saved)) return base;
   if (isCount(saved.xp)) base.xp = saved.xp;
   if (isCount(saved.streak)) base.streak = saved.streak;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(saved.lastDay)) base.lastDay = saved.lastDay;
-  for (const key of ["daily", "learned", "cards", "notes", "missed"]) {
-    if (isMap(saved[key])) base[key] = saved[key];
+  if (isDay(saved.lastDay)) base.lastDay = saved.lastDay;
+  for (const [key, ok] of Object.entries(ENTRY_OK)) {
+    if (isMap(saved[key])) base[key] = Object.fromEntries(Object.entries(saved[key]).filter(([, v]) => ok(v)));
   }
   return base;
 }

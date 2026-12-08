@@ -4,7 +4,7 @@ import {
   STORAGE_KEY, loadState, serializeState, recordActivity, addXp, levelFor, currentStreak,
 } from "./lib/progress.js";
 import { review, dueIds, nextId } from "./lib/srs.js";
-import { dailyIndex } from "./lib/daily.js";
+import { dailyIndex, answerDaily } from "./lib/daily.js";
 import { setNote, markMissed, notebookEntries, toMarkdown, makeBackup, parseBackup } from "./lib/notebook.js";
 import { shareText } from "./lib/share.js";
 import { loadContent, allQuestionIds, DRAFT_NOTE } from "./lib/content.js";
@@ -66,12 +66,8 @@ function commit(next) {
   renderBanner();
 }
 
-function resolveDaily(id, correct) {
-  const d = day();
-  let s = recordActivity(state, d);
-  s = { ...s, daily: { ...s.daily, [d]: correct ? 1 : 0 } };
-  if (!correct) s = markMissed(s, id, d);
-  commit(addXp(s, correct ? 30 : 10));
+function resolveDaily(id, correct, shownDay) {
+  commit(answerDaily(state, id, correct, shownDay, day()));
 }
 
 function resolvePractice(id, correct) {
@@ -195,7 +191,7 @@ function viewToday() {
     nodes.push(questionCard(entry, {
       answered: done === undefined ? null : { correct: done === 1 },
       xp: { right: 30, wrong: 10 },
-      onResolve: (correct) => { resolveDaily(entry.q.id, correct); return null; },
+      onResolve: (correct) => { resolveDaily(entry.q.id, correct, d); return null; },
     }));
   }
 
