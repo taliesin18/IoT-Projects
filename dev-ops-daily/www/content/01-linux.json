@@ -1,0 +1,968 @@
+{
+  "id": "linux",
+  "title": "Linux internals",
+  "tier": "foundations",
+  "subtopics": [
+    {
+      "id": "linux-boot-systemd",
+      "title": "Boot and systemd",
+      "lesson": {
+        "body": "At power-on, the firmware does basic hardware setup and hands control to a boot loader on persistent storage. The boot loader loads the kernel and an initrd/initramfs image into memory and starts the kernel. The kernel unpacks the initramfs, whose job is to find and mount the real root file system and then switch to it. After the switch, the host's system manager takes over as PID 1. On a systemd machine that is systemd, which probes the remaining hardware, mounts the required file systems and starts the configured services. The process is highly parallelized, so the order in which targets are reached is not fixed.\n\nsystemd manages units: plain-text, ini-style files whose suffix gives the type, such as .service, .socket, .mount, .timer and .target. A target groups units and works as a synchronization point. At boot systemd activates default.target, usually an alias for multi-user.target (text mode) or graphical.target (which pulls in multi-user.target). Unit files in /etc/systemd/system override files of the same name in /usr/lib/systemd/system, and drop-in .conf files in a name.service.d/ directory are merged on top.\n\nDay to day you use systemctl. status shows runtime state plus recent log lines. start and stop act on the running system only. enable creates the symlinks from the unit's [Install] section so it starts at boot, but does not start it now (add --now to do both). After editing unit files on disk, run daemon-reload. For logs, journalctl -u NAME shows one unit, -f follows, -b limits output to the current boot and -b -1 to the previous one.",
+        "keyPoints": [
+          "Boot chain: firmware, boot loader, kernel plus initramfs, then systemd as PID 1 on the real root file system.",
+          "default.target is usually an alias for multi-user.target or graphical.target; the kernel option systemd.unit= can override it for one boot.",
+          "Units are typed by suffix (.service, .timer, .mount, .target); /etc/systemd/system overrides /usr/lib/systemd/system, and drop-ins in name.service.d/ merge on top.",
+          "start and stop affect now; enable affects boot (via [Install] symlinks) and does not start the unit; enable --now does both.",
+          "After editing unit files on disk, run systemctl daemon-reload; reload only asks the service to re-read its own config.",
+          "journalctl -u NAME for one unit, -f to follow, -b for the current boot, -b -1 for the previous boot, -p to filter by priority."
+        ]
+      },
+      "sources": [
+        {
+          "title": "bootup(7) - System bootup process",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/bootup.html"
+        },
+        {
+          "title": "systemd(1) - System and service manager",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.html"
+        },
+        {
+          "title": "systemd.special(7) - Special systemd units",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html"
+        },
+        {
+          "title": "systemd.unit(5) - Unit configuration",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html"
+        },
+        {
+          "title": "systemctl(1) - Control the systemd system and service manager",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+        },
+        {
+          "title": "journalctl(1) - Print log entries from the systemd journal",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+        },
+        {
+          "title": "journald.conf(5) - Journal service configuration files",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "linux-bs-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does `systemctl enable myapp.service` do?",
+          "options": [
+            "It starts the unit immediately and also makes it start at every boot",
+            "It reloads systemd's unit files from disk and rebuilds the dependency tree",
+            "It adds boot-time symlinks but does not start the unit now"
+          ],
+          "answer": 2,
+          "explanation": "enable creates symlinks based on the unit's [Install] section so the unit is hooked into boot, and the manual states that it does not also start the unit. To enable and start in one step, use enable --now. Re-reading unit files is the job of daemon-reload.",
+          "source": {
+            "title": "systemctl(1) - Control the systemd system and service manager",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+          }
+        },
+        {
+          "id": "linux-bs-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You edited /etc/systemd/system/myapp.service on disk. Which command makes systemd re-read the changed unit files?",
+          "options": [
+            "systemctl daemon-reload",
+            "systemctl reload myapp.service",
+            "systemctl set-default multi-user.target",
+            "systemctl is-active myapp.service"
+          ],
+          "answer": 0,
+          "explanation": "daemon-reload reruns generators, reloads all unit files and rebuilds the dependency tree, and must be run manually after unit files change on disk. reload only asks the service to reload its own configuration, not systemd's unit file.",
+          "source": {
+            "title": "systemctl(1) - Control the systemd system and service manager",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemctl.html"
+          }
+        },
+        {
+          "id": "linux-bs-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Unit A.service has `Wants=B.service` and no After= or Before= lines. You start A. What is the start order?",
+          "options": [
+            "B always starts first, because Wants= implies ordering",
+            "No order is guaranteed; both start in parallel",
+            "A waits until B is active, because Wants= is a hard dependency",
+            "A starts first, then B is started afterwards"
+          ],
+          "answer": 1,
+          "explanation": "Requirement dependencies (Wants=, Requires=) and ordering (After=, Before=) are separate and orthogonal. Requirement dependencies do not influence start order, and without an ordering setting units start simultaneously. Pairing Wants= with After= is the common pattern when order matters.",
+          "source": {
+            "title": "systemd.unit(5) - Unit configuration",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html"
+          }
+        },
+        {
+          "id": "linux-bs-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A host will not boot normally. You want a shell with all file systems mounted but only the base system running. Which target do you boot with systemd.unit= on the kernel command line?",
+          "options": [
+            "emergency.target",
+            "multi-user.target",
+            "graphical.target",
+            "rescue.target"
+          ],
+          "answer": 3,
+          "explanation": "rescue.target pulls in the base system including system mounts and starts a rescue shell. emergency.target is more minimal: it starts a shell on the main console and pulls in no other services or mounts. The systemd.unit= kernel option overrides the unit activated at boot, which otherwise defaults to default.target.",
+          "source": {
+            "title": "systemd.special(7) - Special systemd units",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html"
+          }
+        },
+        {
+          "id": "linux-bs-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "myapp.service failed during the last boot. The server has since been rebooted again, and you now want to find out why it failed and make sure it comes up automatically from now on. Walk through what you would run and what you would check.",
+          "modelAnswer": "Start with systemctl status myapp.service to see current state and the most recent log lines, and systemctl is-enabled myapp.service to see whether it is hooked into boot at all. For the history, use journalctl -u myapp.service -b -1 to read that unit's messages from the previous boot (this only works if the journal still holds earlier boots; journalctl --list-boots shows which are available), and add -p err to narrow to errors or -e to jump to the end. The -u output also includes systemd's own messages about the unit, so start-up and exit-status lines show up alongside the application output. If the cause is a unit file problem or an ordering problem (for example it needs another unit but only has Wants= and no After=), fix it with a drop-in under /etc/systemd/system/myapp.service.d/ rather than editing the packaged file, then run systemctl daemon-reload. Finally systemctl enable --now myapp.service to start it now and at every boot, and confirm with systemctl status and a test reboot.",
+          "explanation": "journalctl -u shows a unit's messages plus systemd's messages about it, and -b with an offset selects earlier boots (-1 is the boot before last). systemctl status shows state with recent log lines. Whether earlier boots are available depends on whether the journal was kept across reboots; journalctl --list-boots shows which boots are present. Drop-ins, daemon-reload, and enable --now are covered in systemd.unit and systemctl.",
+          "source": {
+            "title": "journalctl(1) - Print log entries from the systemd journal",
+            "url": "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "linux-processes",
+      "title": "Processes, signals and zombies",
+      "lesson": {
+        "body": "A process is created with fork. The child gets its own PID, its parent PID is the caller, and its memory is a copy-on-write copy of the parent's. Its open file descriptors refer to the same open file descriptions as the parent's, so file offsets are shared, and its set of pending signals starts empty. A new program is loaded with execve, which resets handled signals to their default action but leaves ignored signals ignored.\n\nSignals are asynchronous notifications. Every signal has a default action: terminate, ignore, terminate with a core dump, stop, or continue. SIGTERM (15) asks a process to terminate and can be caught, so a service can shut down cleanly. SIGKILL (9) and SIGSTOP cannot be caught, blocked or ignored. SIGINT is the keyboard interrupt, SIGHUP signals a hangup on the controlling terminal, and SIGCHLD tells a parent that a child stopped, terminated or continued (ignored by default).\n\nA child that exits stays a zombie until its parent calls wait. The kernel keeps only the PID, exit status and resource usage, but the entry still occupies a slot in the process table, and if that table fills no new process can be created. A zombie is already dead, so kill cannot remove it. The parent must wait, or the parent must exit so that init, or a subreaper, adopts and reaps the child. In ps, a zombie shows state Z, while D means uninterruptible sleep, usually waiting for I/O.\n\nPID 1 is special. Signals sent to it, even by privileged processes, are delivered only if it has installed a handler, except that SIGKILL and SIGSTOP from an ancestor namespace are forced through. An application running as PID 1 in a container should therefore handle SIGTERM itself and reap any children it adopts.",
+        "keyPoints": [
+          "Fork copies the parent with copy-on-write; execve resets handled signals to default but keeps ignored ones ignored.",
+          "SIGKILL (9) and SIGSTOP cannot be caught, blocked or ignored; SIGTERM (15) can be caught, so use it first for a clean shutdown.",
+          "A zombie (state Z) is a dead child whose parent has not called wait; kill cannot remove it.",
+          "Zombies hold a process table slot, so a parent that never reaps can eventually block new processes.",
+          "State D is uninterruptible sleep, usually I/O, and is different from Z.",
+          "PID 1 in a namespace only receives signals it has a handler for (SIGKILL and SIGSTOP from an ancestor namespace excepted), so containerised apps running as PID 1 should handle SIGTERM and reap children."
+        ]
+      },
+      "sources": [
+        {
+          "title": "signal(7)",
+          "url": "https://man7.org/linux/man-pages/man7/signal.7.html"
+        },
+        {
+          "title": "wait(2)",
+          "url": "https://man7.org/linux/man-pages/man2/wait.2.html"
+        },
+        {
+          "title": "kill(2)",
+          "url": "https://man7.org/linux/man-pages/man2/kill.2.html"
+        },
+        {
+          "title": "pid_namespaces(7)",
+          "url": "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+        },
+        {
+          "title": "ps(1)",
+          "url": "https://man7.org/linux/man-pages/man1/ps.1.html"
+        },
+        {
+          "title": "fork(2)",
+          "url": "https://man7.org/linux/man-pages/man2/fork.2.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "linux-proc-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which of these signals can a process NOT catch, block or ignore?",
+          "options": [
+            "SIGKILL",
+            "SIGTERM",
+            "SIGINT",
+            "SIGHUP"
+          ],
+          "answer": 0,
+          "explanation": "SIGKILL and SIGSTOP are the two signals that cannot be caught, blocked or ignored. SIGTERM, SIGINT and SIGHUP all have default actions that a process can override with a handler or by ignoring them.",
+          "source": {
+            "title": "signal(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/signal.7.html"
+          }
+        },
+        {
+          "id": "linux-proc-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A process shows state Z in ps. What does that mean?",
+          "options": [
+            "It is sleeping and waiting for disk I/O to finish.",
+            "It has terminated but its parent has not yet reaped it.",
+            "It was stopped by a job control signal such as SIGSTOP.",
+            "It is running or runnable on the run queue."
+          ],
+          "answer": 1,
+          "explanation": "State Z means defunct, also called zombie: the process has terminated but its parent has not waited for it. Uninterruptible sleep is D, stopped by job control is T, and running or runnable is R.",
+          "source": {
+            "title": "ps(1) - Linux manual page, process state codes",
+            "url": "https://man7.org/linux/man-pages/man1/ps.1.html"
+          }
+        },
+        {
+          "id": "linux-proc-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "An admin runs kill -9 on a zombie process, and the zombie remains in the process list. Why?",
+          "options": [
+            "SIGKILL is blocked by default for processes in the zombie state until the parent unblocks it.",
+            "Only the root user is allowed to signal a zombie, and the admin was not running as root.",
+            "The zombie has installed a handler that catches SIGKILL and discards it.",
+            "It has already terminated; only a wait by its parent, or the parent exiting, removes it."
+          ],
+          "answer": 3,
+          "explanation": "A zombie has already terminated. The kernel keeps its PID, exit status and resource usage until the parent calls wait, so a signal cannot remove it. If the parent exits, init or a subreaper adopts the zombie and reaps it.",
+          "source": {
+            "title": "wait(2) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man2/wait.2.html"
+          }
+        },
+        {
+          "id": "linux-proc-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A program ignores SIGINT and installs a handler for SIGTERM, then calls execve to start another program. What are the dispositions in the new program?",
+          "options": [
+            "SIGINT is still ignored and SIGTERM is reset to its default action.",
+            "Both signals keep their old dispositions, because execve preserves the whole signal table.",
+            "Both signals are reset to their default actions, because the new program starts with a clean signal table.",
+            "SIGINT is reset to default and SIGTERM keeps its handler, because handlers are inherited across execve."
+          ],
+          "answer": 0,
+          "explanation": "On execve, signals that were being handled are reset to their default disposition. Signals that were ignored stay ignored.",
+          "source": {
+            "title": "signal(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/signal.7.html"
+          }
+        },
+        {
+          "id": "linux-proc-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A monitoring script needs to check whether a process with a known PID exists and can be signalled by the caller, without disturbing it. What does it use?",
+          "options": [
+            "Running kill -STOP PID followed by kill -CONT PID, then reading the exit status",
+            "Running kill -1 PID, which only reloads configuration if the process supports it",
+            "Running kill -0 PID, which sends nothing but checks existence and permission",
+            "Running kill -9 PID, then treating a failure as proof the process is gone"
+          ],
+          "answer": 2,
+          "explanation": "Signal 0 sends nothing, but kill still checks that the target exists and that the caller may signal it. Note that a zombie counts as existing until it is waited for, so this check can succeed for a dead child.",
+          "source": {
+            "title": "kill(2) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man2/kill.2.html"
+          }
+        },
+        {
+          "id": "linux-proc-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "Monitoring shows 4,000 defunct processes, all with the same parent PID, and the count keeps growing. Walk through how you would diagnose and fix it.",
+          "modelAnswer": "1. Confirm they are zombies by checking ps for state Z and a single shared PPID. 2. Do not try to kill the zombies; they are already dead and signals cannot remove them. 3. Identify the parent process and check why it is not calling wait: a bug in its child handling, a blocked or hung main loop, or a missing SIGCHLD handler. 4. Short term, restart the parent; when it exits, init or a subreaper adopts the zombies and reaps them. 5. Long term, fix the parent to wait for its children, or configure SIGCHLD to be ignored or SA_NOCLDWAIT where it does not need exit statuses, so children are not turned into zombies. 6. Alert on process table pressure because a full table stops new processes from being created.",
+          "explanation": "Zombies hold only a process table entry, but an unreaped flood can fill the table. Fixing the parent, not the zombies, is the cure.",
+          "source": {
+            "title": "wait(2) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man2/wait.2.html"
+          }
+        },
+        {
+          "id": "linux-proc-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A containerised app runs as PID 1. On stop the container hangs until it is force-killed, and over days the container accumulates zombie processes. Explain both symptoms and the fix.",
+          "modelAnswer": "1. Explain PID 1 behaviour. Only signals for which init has installed a handler can be delivered to it, from inside the namespace or from an ancestor namespace, except SIGKILL and SIGSTOP from an ancestor, which are forced. A plain SIGTERM with no handler does nothing, so the runtime eventually sends SIGKILL. 2. Explain the zombies. Orphaned descendants are reparented to the namespace's init, and if the app as PID 1 never calls wait they stay as zombies. 3. Fix. Make the application install a SIGTERM handler and reap children, or, in practice, run a small init process as PID 1 that forwards signals and reaps, with the app as its child. Then verify that SIGTERM gives a fast, clean exit and that ps shows no zombies after load.",
+          "explanation": "The special PID 1 signal rule and its duty to adopt orphans explain both symptoms. Running a minimal init is the usual remedy.",
+          "source": {
+            "title": "pid_namespaces(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "linux-filesystems",
+      "title": "Inodes, permissions and filesystems",
+      "lesson": {
+        "body": "An inode holds a file's metadata, which stat(2) returns: device, inode number, file type and mode, link count, owner and group IDs, size, and timestamps. The inode number is unique only within one filesystem, which is why a hard link cannot cross filesystems. A hard link is a second name for the same inode, so it is impossible to tell which name was the original. A symbolic link is different: it is a special file holding a pathname, so it can point to directories, cross filesystems, and dangle if the target is missing.\n\nTimestamps matter in practice. The mtime changes when content changes, the ctime changes when inode information such as mode, owner or link count changes (it is not the creation time), and atime changes on reads, subject to mount options such as noatime and relatime.\n\nPermissions are checked in a fixed order. If your user matches the file owner, only the owner bits apply. Otherwise, if your group matches, only the group bits apply. Otherwise the other bits apply. A failed owner match does not fall through to the group bits. Walking a path also needs search (execute) permission on every directory along it. Root usually bypasses these checks through capabilities.\n\nNew files get their mode ANDed with the inverse of the umask, so mode 0666 with umask 022 gives 0644. On a directory, the sticky bit means only the file owner, the directory owner or a privileged process can delete or rename entries. Setgid on a directory makes new files inherit its group.\n\nDeleting is two steps. The unlink call removes a name, but the data is freed only when the link count is zero and no process still has the file open.",
+        "keyPoints": [
+          "An inode holds metadata (mode, owner, link count, size, timestamps); inode numbers are unique only per filesystem, so hard links cannot cross filesystems.",
+          "A hard link is another name for the same inode; a symlink is a file containing a path and can dangle or cross filesystems.",
+          "The ctime timestamp is the inode change time, not creation time; chmod and chown update it, mtime tracks content changes.",
+          "Permission checks use only the first matching triplet: owner, then group, then other. Directories need execute (search) permission to traverse.",
+          "Mode for new files is the requested mode with the umask bits removed (0666 and umask 022 gives 0644).",
+          "A deleted file stays in existence until the last file descriptor referring to it is closed; df -i reports inode usage instead of block usage."
+        ]
+      },
+      "sources": [
+        {
+          "title": "inode(7)",
+          "url": "https://man7.org/linux/man-pages/man7/inode.7.html"
+        },
+        {
+          "title": "path_resolution(7)",
+          "url": "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+        },
+        {
+          "title": "link(2)",
+          "url": "https://man7.org/linux/man-pages/man2/link.2.html"
+        },
+        {
+          "title": "symlink(7)",
+          "url": "https://man7.org/linux/man-pages/man7/symlink.7.html"
+        },
+        {
+          "title": "unlink(2)",
+          "url": "https://man7.org/linux/man-pages/man2/unlink.2.html"
+        },
+        {
+          "title": "umask(2)",
+          "url": "https://man7.org/linux/man-pages/man2/umask.2.html"
+        },
+        {
+          "title": "df invocation - GNU Coreutils",
+          "url": "https://www.gnu.org/software/coreutils/manual/html_node/df-invocation.html"
+        },
+        {
+          "title": "mke2fs(8)",
+          "url": "https://man7.org/linux/man-pages/man8/mke2fs.8.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "linux-fs-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You run chmod 640 on a file. Which timestamp is updated?",
+          "options": [
+            "Only mtime",
+            "The ctime timestamp",
+            "Only atime",
+            "None of them, because only the content timestamps change"
+          ],
+          "answer": 1,
+          "explanation": "The ctime timestamp is the time of the last status change of the inode, including changes to mode, owner, group and link count. The mtime timestamp is for content changes, and ctime is not a creation time.",
+          "source": {
+            "title": "inode(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/inode.7.html"
+          }
+        },
+        {
+          "id": "linux-fs-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Why can a hard link not point to a file on a different filesystem?",
+          "options": [
+            "Each filesystem has its own permission model, so a link across them would bypass access checks.",
+            "Inode numbers are only unique within one filesystem.",
+            "File permissions cannot be copied between filesystems.",
+            "A hard link stores a path string, and a path cannot name a file on another mount."
+          ],
+          "answer": 1,
+          "explanation": "A hard link is another directory name referring to the same inode number. Because inode numbers are unique only within one filesystem, a name cannot refer to an inode on another one.",
+          "source": {
+            "title": "inode(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/inode.7.html"
+          }
+        },
+        {
+          "id": "linux-fs-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A file is owned by alice, mode 060 (group read and write only, no owner bits), and alice is a member of the file's group. Can alice, as an ordinary user, read it?",
+          "options": [
+            "Yes, but only after she runs newgrp to activate that group.",
+            "Yes, because an owner can always read their own file, whatever the mode bits say.",
+            "Yes, because the kernel combines owner and group bits and grants the union.",
+            "No, because the owner bits apply alone and grant nothing."
+          ],
+          "answer": 3,
+          "explanation": "Linux uses the first matching class: owner if the user matches, otherwise group, otherwise other. Alice is the owner, so only the owner bits are consulted, and they are empty. A failed owner check does not fall through to the group bits.",
+          "source": {
+            "title": "path_resolution(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+          }
+        },
+        {
+          "id": "linux-fs-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "The umask is 022 and a program creates a file with open() using mode 0666. What are the file's permissions?",
+          "options": [
+            "0600",
+            "0622",
+            "0644",
+            "0666"
+          ],
+          "answer": 2,
+          "explanation": "The umask bits are removed from the requested mode: 0666 with 022 removed gives 0644, which is rw-r--r--.",
+          "source": {
+            "title": "umask(2) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man2/umask.2.html"
+          }
+        },
+        {
+          "id": "linux-fs-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A shared directory has the sticky bit set. Who may delete a file in it?",
+          "options": [
+            "Only the file's owner, the directory's owner, or a privileged process.",
+            "Any user with write permission on the directory.",
+            "Only the file's owner, and nobody else, including the directory's owner.",
+            "Only root, because the sticky bit locks every file against ordinary users."
+          ],
+          "answer": 0,
+          "explanation": "With the sticky bit on a directory, unlink of an entry succeeds only if the process's effective UID matches the file owner or the directory owner, or the process is privileged (CAP_FOWNER on Linux). Write permission on the directory alone is not enough.",
+          "source": {
+            "title": "unlink(2) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man2/unlink.2.html"
+          }
+        },
+        {
+          "id": "linux-fs-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "The df command shows a filesystem 100% full, but du over the whole mount point adds up to far less. A large log file was deleted earlier and the space did not come back. Explain what is going on and how to resolve it.",
+          "modelAnswer": "1. Recognise the symptom. The log was deleted but the space was not returned. 2. Explain the mechanism. The unlink call removes the name, but the file remains in existence until the last file descriptor referring to it is closed, so a daemon that still has the log open keeps it allocated. 3. Find the holder. Identify which process still has the deleted file open, for example with an open-file listing tool, and note the owner. 4. Free the space by restarting the service, or by having it reopen its log file (for example through its reload or log rotation signal). 5. Prevent a repeat: use log rotation that signals the service to reopen files, or truncate the log in place instead of deleting it.",
+          "explanation": "Per unlink(2), removing the last name does not delete the file while a process still holds it open; it goes away only when the last file descriptor is closed.",
+          "source": {
+            "title": "unlink(2) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man2/unlink.2.html"
+          }
+        },
+        {
+          "id": "linux-fs-07",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "Writes fail with No space left on device on an ext4 volume, yet df shows plenty of free blocks. What do you check and what are your options?",
+          "modelAnswer": "1. Check inode usage with df -i, since the number of inodes is set when the filesystem is created, from its size and the bytes-per-inode ratio. 2. If IUse is 100%, find the directories holding huge numbers of small files (session files, mail queues, cache). 3. Clean those up or archive them to free inodes. 4. If it is chronic, recreate the filesystem with more inodes (mke2fs -N or a smaller -i value), because that ratio cannot be changed after creation, and migrate the data. 5. Longer term, alert on inode usage as well as block usage.",
+          "explanation": "Per mke2fs(8), the inode count comes from the filesystem size and the bytes-per-inode ratio, which cannot be changed after creation; -N sets the count directly. Checking usage with df -i is covered by the GNU coreutils manual.",
+          "source": {
+            "title": "mke2fs(8) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man8/mke2fs.8.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "linux-memory",
+      "title": "Memory: page cache, swap and the OOM killer",
+      "lesson": {
+        "body": "Linux uses virtual memory: every access goes through a virtual address that the CPU translates to a physical page frame using page tables. Two kinds of memory matter most. File-backed memory is the page cache: data read from files is kept so later reads skip the disk, and writes also go into the page cache before reaching the device. Modified pages are marked dirty and are synchronized to storage before the kernel reuses them. Anonymous memory (stack, heap, anonymous mmap) has no filesystem backing. These two are the main reclaimable categories.\n\nA small free figure is therefore normal. The kernel uses spare RAM as cache and gives it back on demand. Read MemAvailable in /proc/meminfo, an estimate of memory new applications could use without swapping, rather than MemFree. When free memory drops below the low watermark, kswapd reclaims in the background. At the min watermark, allocating processes stall in direct reclaim.\n\nSwap lets the kernel move anonymous pages out. The vm.swappiness setting (default 60, range 0 to 200) sets the relative cost of swapping against file paging, and lower values favour dropping page cache.\n\nIf reclaim cannot free enough, the OOM killer picks a task to terminate. The choice is based on a badness score, roughly the share of allowed memory the task uses, adjusted by oom_score_adj from -1000 to 1000. Setting -1000 exempts the task. Inside a cgroup v2, memory.max triggers the OOM killer within that cgroup when usage cannot be reduced, while memory.high only throttles and applies reclaim pressure.",
+        "keyPoints": [
+          "Page cache holds file data; dirty pages are written to storage before reuse. Cache and anonymous memory are reclaimable.",
+          "Low free memory is normal; read MemAvailable, not MemFree, for headroom.",
+          "The vm.swappiness setting (0 to 200, default 60) balances swapping against dropping page cache; lower favours the cache.",
+          "The OOM killer picks a victim by badness score plus oom_score_adj; -1000 exempts the task.",
+          "In cgroup v2, memory.max can invoke the OOM killer within the cgroup; memory.high only throttles.",
+          "Writing to drop_caches is not a fix for memory pressure; it only costs I/O and CPU to rebuild caches."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Concepts overview - Linux kernel documentation",
+          "url": "https://www.kernel.org/doc/html/latest/admin-guide/mm/concepts.html"
+        },
+        {
+          "title": "Documentation for /proc/sys/vm",
+          "url": "https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html"
+        },
+        {
+          "title": "proc_pid_oom_score_adj(5)",
+          "url": "https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html"
+        },
+        {
+          "title": "proc_meminfo(5)",
+          "url": "https://man7.org/linux/man-pages/man5/proc_meminfo.5.html"
+        },
+        {
+          "title": "Control Group v2",
+          "url": "https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "linux-mem-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What must the kernel do with a dirty page-cache page before it can reuse that page?",
+          "options": [
+            "Synchronize its contents to the backing storage device.",
+            "Move it to the swap partition so the page frame can be reused.",
+            "Compress it in RAM and keep it as an anonymous page.",
+            "Nothing, dirty pages can be discarded at any time."
+          ],
+          "answer": 0,
+          "explanation": "Pages modified after being loaded are marked dirty, and the kernel synchronizes the file contents on the device with the updated data before reusing them. Clean file-backed pages can simply be dropped because identical data exists on disk.",
+          "source": {
+            "title": "Concepts overview - The Linux Kernel documentation",
+            "url": "https://www.kernel.org/doc/html/latest/admin-guide/mm/concepts.html"
+          }
+        },
+        {
+          "id": "linux-mem-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which /proc/meminfo field estimates how much memory new applications can use without triggering swapping?",
+          "options": [
+            "MemFree",
+            "Cached",
+            "Buffers",
+            "MemAvailable"
+          ],
+          "answer": 3,
+          "explanation": "MemAvailable, present since Linux 3.14, is the estimate of memory available for new applications without swapping. MemFree is only unused RAM and ignores reclaimable cache, and Cached is the page cache size.",
+          "source": {
+            "title": "proc_meminfo(5) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man5/proc_meminfo.5.html"
+          }
+        },
+        {
+          "id": "linux-mem-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What does lowering vm.swappiness (for example from 60 to 10) do?",
+          "options": [
+            "It disables swap completely, so anonymous pages stay in RAM until the OOM killer acts.",
+            "It makes the kernel swap anonymous pages sooner, in order to protect the page cache from eviction.",
+            "Swapping becomes relatively costlier, so page cache is reclaimed first.",
+            "It raises the OOM killer threshold so fewer processes are killed when memory runs short."
+          ],
+          "answer": 2,
+          "explanation": "Swappiness sets the relative IO cost of swapping against file paging. Lower values make swap more expensive in the kernel's estimate, so it favours reclaiming page cache. A value of 0 does not disable swap; it delays swapping until free and file-backed pages are low.",
+          "source": {
+            "title": "Documentation for /proc/sys/vm - The Linux Kernel documentation",
+            "url": "https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html"
+          }
+        },
+        {
+          "id": "linux-mem-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What is the effect of writing -1000 to a process's oom_score_adj?",
+          "options": [
+            "The OOM killer will always choose that process first.",
+            "The process is never selected by the OOM killer.",
+            "The process is exempt from the cgroup memory limit.",
+            "Its memory is locked in RAM and can never be swapped out."
+          ],
+          "answer": 1,
+          "explanation": "The oom_score_adj value is added to the badness score, and its range is -1000 to 1000. -1000 disables OOM killing for the task because its adjusted score is reported as 0. A value of +1000 is the opposite and makes it a very likely victim.",
+          "source": {
+            "title": "proc_pid_oom_score_adj(5) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html"
+          }
+        },
+        {
+          "id": "linux-mem-05",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "With vm.overcommit_memory set to 2, what rule does the kernel apply?",
+          "options": [
+            "Any allocation request is accepted until RAM actually runs out, then the OOM killer steps in.",
+            "The kernel rejects only obviously excessive single requests, judged by a heuristic against RAM plus swap.",
+            "Committed address space is capped at swap plus overcommit_ratio percent of RAM.",
+            "Memory is never swapped out, so every process must fit in physical RAM."
+          ],
+          "answer": 2,
+          "explanation": "Mode 0 is the heuristic default, mode 1 always assumes memory is available, and mode 2 is never overcommit: committed address space is capped at swap plus overcommit_ratio percent of RAM.",
+          "source": {
+            "title": "Documentation for /proc/sys/vm - The Linux Kernel documentation",
+            "url": "https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html"
+          }
+        },
+        {
+          "id": "linux-mem-06",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "In cgroup v2, a container hits its memory.high limit but not memory.max. What happens?",
+          "options": [
+            "The OOM killer immediately kills the largest process in the cgroup, as it would at memory.max.",
+            "The cgroup is frozen until an administrator raises the limit or frees memory.",
+            "New allocations in the cgroup start failing with ENOMEM until usage drops.",
+            "Processes are throttled and put under heavy reclaim; the OOM killer is not invoked."
+          ],
+          "answer": 3,
+          "explanation": "The memory.high limit is a throttle: processes above it are slowed and reclaim is applied hard. It never invokes the OOM killer. The memory.max limit is the hard limit that does, when usage cannot be reduced.",
+          "source": {
+            "title": "Control Group v2 - The Linux Kernel documentation",
+            "url": "https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html"
+          }
+        },
+        {
+          "id": "linux-mem-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A service container restarts at night. Its logs end abruptly with no error, and the orchestrator reports it was killed. Walk through how you would confirm an OOM kill and decide on a fix.",
+          "modelAnswer": "1. Read the cgroup's memory.events file. The oom_kill counter confirms processes were killed by an OOM killer. Rising max and oom counters mean usage reached the cgroup's own limit. Zeros alongside a kill point to pressure outside that limit, such as a host-wide OOM. In practice, also check the kernel log for an OOM kill message and the victim's name. 2. If it was the cgroup, compare usage with memory.max and look at the trend. A steady climb suggests a leak and a spike suggests a workload burst. If it was host-wide, check MemAvailable and the biggest consumers. 3. Fix a leak, raise the limit if the workload needs it, or set memory.high so processes are throttled before reaching memory.max. Protect critical processes with oom_score_adj, remembering that -1000 means other tasks die instead. 4. Alert on memory usage against the limit and on oom_kill counts.",
+          "explanation": "The memory.events file counts max, oom and oom_kill per cgroup. The oom_kill counter counts processes killed by any OOM killer, while max and oom show that usage reached the cgroup's own limit.",
+          "source": {
+            "title": "Control Group v2 - The Linux Kernel documentation",
+            "url": "https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html"
+          }
+        },
+        {
+          "id": "linux-mem-08",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "A colleague proposes a cron job running echo 3 > /proc/sys/vm/drop_caches every few minutes because the server shows almost no free memory. Evaluate the idea.",
+          "modelAnswer": "1. In practice, ask what problem the job solves, and check MemAvailable and swap use before acting on a low free-memory figure. 2. Writing 3 to drop_caches frees page cache plus reclaimable slab objects such as dentries and inodes. It is non-destructive and skips dirty pages. 3. The cost is that the dropped data must be read from disk again, costing I/O and CPU, so performance can get worse. The kernel documentation advises against using it outside testing or debugging. 4. If there is real pressure, look at anonymous memory growth, set limits, tune swappiness, or add RAM. 5. Reject the cron job and add MemAvailable-based monitoring instead.",
+          "explanation": "Dropping caches discards cached objects that must be rebuilt at a cost in I/O and CPU, and the documentation warns it can cause performance problems.",
+          "source": {
+            "title": "Documentation for /proc/sys/vm - The Linux Kernel documentation",
+            "url": "https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "linux-perf",
+      "title": "Performance triage: load average, vmstat, iostat, strace",
+      "lesson": {
+        "body": "A common triage order is to read the load average first, then narrow down which resource is under pressure. The uptime command reports the average number of processes that are runnable (running or waiting for a CPU) or in an uninterruptible state (typically blocked on disk I/O) over 1, 5 and 15 minutes. The figures are not divided by the number of CPUs, so a load of 4 is a busy 4-CPU machine but an overloaded 1-CPU machine. Comparing the windows shows whether load is rising or falling. Because uninterruptible waits count, a high load does not by itself mean CPU contention.\n\nNext, run vmstat with an interval, for example vmstat 1. The first line is an average since boot, so ignore it. Column r counts runnable processes and b counts processes blocked on I/O. The si and so columns show swap-in and swap-out per second, and bi and bo show block device traffic in KiB per second. The CPU columns us, sy, id, wa and st split time between user code, kernel code, idle, I/O wait and time stolen by a hypervisor.\n\nFor disks, iostat -x shows per-device r/s, w/s, await (average time in milliseconds per request, including queue time), aqu-sz (average queue length) and %util. A %util near 100 usually indicates saturation only for devices that serve one request at a time. On SSDs and RAID arrays it does not reflect the performance limit. The first iostat report is also since boot.\n\nWhen one process is suspect, strace attaches with -p, -f follows children, -c summarises time and counts per system call, -T shows time per call and -e trace= filters calls. Tracing slows the target. The pressure stall files under /proc/pressure (cpu, memory, io) give another direct view of time lost to contention.",
+        "keyPoints": [
+          "Load average counts runnable plus uninterruptible tasks and is not divided by CPU count.",
+          "Ignore the first line of vmstat and iostat output: it is an average since boot.",
+          "In vmstat, r is runnable tasks, b is tasks blocked on I/O, and wa is I/O wait time.",
+          "High iostat %util usually indicates saturation only on devices that handle one request at a time, not on SSDs or RAID arrays.",
+          "The strace -c option gives a per-syscall summary, and strace slows the traced process.",
+          "Pressure stall files in /proc/pressure show time lost waiting for cpu, memory and io."
+        ]
+      },
+      "sources": [
+        {
+          "title": "uptime(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/uptime.1.html"
+        },
+        {
+          "title": "vmstat(8) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
+        },
+        {
+          "title": "iostat(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/iostat.1.html"
+        },
+        {
+          "title": "strace(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/strace.1.html"
+        },
+        {
+          "title": "PSI - Pressure Stall Information (kernel documentation)",
+          "url": "https://docs.kernel.org/accounting/psi.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "linux-perf-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A server with 4 CPUs reports load averages of 1.0, 1.0 and 1.0. How should you read this?",
+          "options": [
+            "The CPUs are saturated, because any load of 1.0 or higher means the CPUs are fully used and tasks are waiting.",
+            "The load is normalised per CPU, so 1.0 means every CPU is 100 percent busy.",
+            "About one CPU worth of demand across four CPUs, so the machine is mostly idle.",
+            "Load average only counts disk waits, so it says nothing about CPU demand."
+          ],
+          "answer": 2,
+          "explanation": "Load averages are not normalised for CPU count. A load of 1 on a 4-CPU system means the system was idle most of the time. You compare the load against the number of CPUs.",
+          "source": {
+            "title": "uptime(1) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man1/uptime.1.html"
+          }
+        },
+        {
+          "id": "linux-perf-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You run vmstat 1. What does the very first line of output show?",
+          "options": [
+            "Averages since the last reboot, not a current sample.",
+            "A sample taken over the previous second only, as for every later line.",
+            "The average over the last 15 minutes, like the uptime command.",
+            "The peak value seen since boot for each column, to flag outliers."
+          ],
+          "answer": 0,
+          "explanation": "The first vmstat line shows averages since the last reboot. Later lines cover the sampling interval. This is why you read the second and later lines when triaging a live problem.",
+          "source": {
+            "title": "vmstat(8) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
+          }
+        },
+        {
+          "id": "linux-perf-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A slow host shows load average 14 on 8 CPUs. The vmstat 1 command shows r of 1, b of 14, wa of 55, st of 0, and si and so both 0. What is the most likely situation, and what is the next check?",
+          "options": [
+            "The CPUs are oversubscribed with runnable tasks, so find the CPU-bound process with top.",
+            "Memory is being swapped heavily, so check swap usage with free.",
+            "The hypervisor is stealing CPU time, so check the st column and consider a larger instance.",
+            "Tasks are blocked on I/O, so check the disks with iostat -x."
+          ],
+          "answer": 3,
+          "explanation": "A small r with a large b and high wa means tasks are blocked on I/O, not queued for CPU. Zero si and so rules out swapping, and a st of 0 rules out hypervisor steal. The iostat -x command is the logical next step.",
+          "source": {
+            "title": "vmstat(8) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
+          }
+        },
+        {
+          "id": "linux-perf-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "On an NVMe drive, iostat -x shows %util at 100 but await is low and the application is not slow. Is the device saturated?",
+          "options": [
+            "Not necessarily, as parallel devices can reach 100 percent with capacity to spare.",
+            "Yes, because 100 percent utilisation always means the device cannot take any more work.",
+            "No, because %util only counts the time spent on reads.",
+            "Yes, because NVMe drives handle only one request at a time."
+          ],
+          "answer": 0,
+          "explanation": "The sysstat documentation says %util usually indicates saturation for devices that serve one request at a time. For devices that serve requests in parallel, such as SSDs and RAID arrays, it does not reflect the performance limit. It covers the time during which requests were issued to the device, not only reads. The iostat page defines await and aqu-sz, so read them alongside %util.",
+          "source": {
+            "title": "iostat(1) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man1/iostat.1.html"
+          }
+        },
+        {
+          "id": "linux-perf-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A running process is slow and you want to know which system calls consume the most time, without printing every call. Which command fits best?",
+          "options": [
+            "Run strace -T -p PID and read the time shown on each line.",
+            "Run strace -c -p PID, which prints a per-call summary on exit.",
+            "Run strace -f -o trace.txt -p PID and count the lines with grep.",
+            "Run strace -e trace=%file -p PID, which prints a time summary per file."
+          ],
+          "answer": 1,
+          "explanation": "The -c option counts time, calls and errors for each system call and prints a summary on exit, suppressing the normal per-call output. By default the summary reports system time, and -w switches it to wall-clock time. The -T option prints a time per call but produces the flood of output you want to avoid.",
+          "source": {
+            "title": "strace(1) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man1/strace.1.html"
+          }
+        },
+        {
+          "id": "linux-perf-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "You are on call. An API host with 8 CPUs reports a load average of 30 and users see timeouts. Walk through how you would triage it. What would you avoid doing on a host that is already struggling, and why?",
+          "modelAnswer": "1. Run uptime and compare the 1, 5 and 15 minute values with the 8 CPUs to see the trend and how far load exceeds the CPUs. 2. Run vmstat 1 and ignore the first line. Large r with high us and sy points to CPU saturation, large b with high wa to disk I/O, non-zero si and so to memory pressure, and high st to a noisy hypervisor. 3. If I/O looks involved, run iostat -x 1 and check await, aqu-sz and r/s and w/s per device, remembering that %util alone can mislead on SSDs. 4. In practice, find the process responsible with top or ps, and optionally read the files under /proc/pressure. 5. If one process is the suspect, attach briefly with strace -c -p PID (add -w for wall-clock time) or strace -T with -e trace= filters. 6. Trade-offs: avoid long or unfiltered strace runs on the struggling host, because tracing slows the process. As team practice, also avoid restarting the offender before you have collected evidence, and only then mitigate (shed load, scale out).",
+          "explanation": "Load average only says that demand is high, because it counts runnable and uninterruptible tasks. The triage order narrows the problem down to a resource first, then to a process, and uses strace last because it slows the target.",
+          "source": {
+            "title": "uptime(1) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man1/uptime.1.html"
+          }
+        },
+        {
+          "id": "linux-perf-07",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A colleague wants to run strace -f -p on the busiest production process during peak traffic. What is the best advice?",
+          "options": [
+            "Go ahead, because strace only observes system calls and does not slow the traced process in any way.",
+            "Use --seccomp-bpf with -p, which removes the tracing overhead entirely.",
+            "Use it briefly with -e trace= filters, since it slows the process, and try lighter tools first.",
+            "Use -c, which has no overhead because it only reads kernel counters."
+          ],
+          "answer": 2,
+          "explanation": "The strace manual states that a traced process runs more slowly than an untraced one. The --seccomp-bpf option can reduce the cost, but it does not apply to -p attachments. With -c, strace itself estimates and subtracts its own measurement overhead, which shows that tracing is not free.",
+          "source": {
+            "title": "strace(1) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man1/strace.1.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "linux-namespaces-cgroups",
+      "title": "Namespaces and cgroups",
+      "lesson": {
+        "body": "Namespaces limit what a process can see. Cgroups limit what it can use.\n\nA namespace wraps a global system resource so that processes inside it see their own instance. Linux defines eight types: mount, PID, network, UTS (hostname), IPC, user, cgroup and time. A process gets new namespaces through clone with CLONE_NEW* flags or through unshare. The setns call joins an existing namespace using a file descriptor for an entry under /proc/PID/ns. Two processes share a namespace when those links point to the same inode. A namespace normally disappears when its last member leaves, but an open file descriptor or bind mount can keep it alive. Creating most namespaces needs CAP_SYS_ADMIN, but since Linux 3.8 creating a user namespace needs no privilege.\n\nIn a PID namespace, the first process is PID 1 and acts as init. It adopts orphans, receives only signals it has installed handlers for (SIGKILL and SIGSTOP from an ancestor namespace excepted), and if it terminates the kernel kills every other process in the namespace. A fresh procfs must be mounted for ps to show only that namespace.\n\nCgroups organise processes into a hierarchy and apply limits through controllers. Version 2 has one unified hierarchy. You create a cgroup by making a directory, move a process by writing its PID to cgroup.procs, and enable controllers for children through cgroup.subtree_control. Useful v2 files include memory.max (hard limit, OOM kill inside the cgroup), memory.high (throttle without OOM kill), cpu.max (quota per period), cpu.weight (proportional share), pids.max and io.max.",
+        "keyPoints": [
+          "Namespaces limit what a process can see; cgroups limit what it can use.",
+          "There are eight namespace types, including mount, PID, network, UTS, IPC, user, cgroup and time.",
+          "The clone and unshare calls create namespaces, setns joins one, and /proc/PID/ns shows membership.",
+          "PID 1 in a PID namespace gets special signal handling, and its exit kills the whole namespace.",
+          "Cgroup v2 uses a single hierarchy, with cgroup.procs to move processes and cgroup.subtree_control to enable controllers.",
+          "The memory.max file is a hard limit that can trigger the OOM killer, while memory.high only throttles."
+        ]
+      },
+      "sources": [
+        {
+          "title": "namespaces(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+        },
+        {
+          "title": "pid_namespaces(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+        },
+        {
+          "title": "cgroups(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/cgroups.7.html"
+        },
+        {
+          "title": "Control Group v2 (kernel documentation)",
+          "url": "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "linux-ns-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which statement best describes the difference between namespaces and cgroups?",
+          "options": [
+            "Namespaces limit CPU and memory use, and cgroups limit what a process can see.",
+            "Namespaces isolate the file system only, while cgroups isolate everything else.",
+            "Namespaces limit what a process can see, and cgroups limit what it can use.",
+            "Both do the same job, but cgroups are the newer replacement for namespaces."
+          ],
+          "answer": 2,
+          "explanation": "A namespace gives processes their own view of a resource such as process IDs, mounts or the network, and there are eight types, not just the file system. Cgroups organise processes into a hierarchy and use controllers to limit and monitor resources such as CPU, memory and I/O. They are complementary.",
+          "source": {
+            "title": "cgroups(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/cgroups.7.html"
+          }
+        },
+        {
+          "id": "linux-ns-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which namespace type isolates the hostname?",
+          "options": [
+            "UTS",
+            "Mount",
+            "Network",
+            "PID"
+          ],
+          "answer": 0,
+          "explanation": "The UTS namespace isolates the hostname and NIS domain name. Mount isolates mount points, network isolates network devices, stacks and ports, and PID isolates process IDs.",
+          "source": {
+            "title": "namespaces(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+          }
+        },
+        {
+          "id": "linux-ns-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "You start a shell in a new PID namespace with unshare --pid --fork bash. Inside it, ps still lists every process on the host. Why?",
+          "options": [
+            "PID namespaces cannot hide processes from the root user.",
+            "The /proc mount is still the host's, so mount a fresh procfs in the new namespace.",
+            "The new namespace applies only to the children of bash, not to bash itself.",
+            "The PID namespace was created, but ps lists host processes unless it is run as the root user."
+          ],
+          "answer": 1,
+          "explanation": "A procfs mount shows only the processes visible in the PID namespace of the process that mounted it. The child must mount a fresh procfs, for example mount -t proc proc /proc, usually with its own mount namespace, so that tools like ps show the new view. With --fork, bash is the first process in the new namespace and gets PID 1, so the namespace itself is fine.",
+          "source": {
+            "title": "pid_namespaces(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+          }
+        },
+        {
+          "id": "linux-ns-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "You want a cgroup's processes to be slowed down and pushed into heavy reclaim when they exceed a memory threshold, without the OOM killer being invoked by that threshold. Which cgroup v2 file do you set?",
+          "options": [
+            "The memory.max file, because it only throttles the cgroup's processes and never kills anything.",
+            "The memory.min file, because it is the soft limit on usage.",
+            "The memory.high file, because going over it throttles without invoking the OOM killer.",
+            "The memory.low file, because it softly caps usage and never invokes the OOM killer."
+          ],
+          "answer": 2,
+          "explanation": "The memory.high setting is a throttle: going over it slows the cgroup's processes and forces heavy reclaim, but it does not invoke the OOM killer. The memory.max setting is the hard limit that triggers the OOM killer inside the cgroup if reclaim cannot bring usage down. The memory.min and memory.low settings protect memory from reclaim and are not limits.",
+          "source": {
+            "title": "Control Group v2 (kernel documentation)",
+            "url": "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+          }
+        },
+        {
+          "id": "linux-ns-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A cgroup v2 file cpu.max contains the value 50000 100000. What does it mean?",
+          "options": [
+            "The group is guaranteed 50000 microseconds of CPU in every 100000 microsecond period but may burst above it.",
+            "The group has a proportional share of 50000 out of a maximum weight of 100000.",
+            "The group is limited to 50000 processes and 100000 threads.",
+            "The group may use up to 50000 microseconds of CPU in each 100000 microsecond period, or half a CPU."
+          ],
+          "answer": 3,
+          "explanation": "The cpu.max file has the form MAX PERIOD in microseconds and is a cap: the group may use up to MAX microseconds of CPU time per PERIOD, so 50000 per 100000 is half a CPU. Proportional sharing is set with cpu.weight, and process counts with pids.max.",
+          "source": {
+            "title": "Control Group v2 (kernel documentation)",
+            "url": "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+          }
+        },
+        {
+          "id": "linux-ns-06",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A containerised service runs as PID 1 in its PID namespace and has not installed a SIGTERM handler. A process in the host (ancestor) namespace sends it SIGTERM, as a container stop would. What happens?",
+          "options": [
+            "The default action terminates it, as it would any other process that receives SIGTERM.",
+            "It is not delivered, because init only receives signals it has handlers for.",
+            "The kernel kills every process in the namespace immediately.",
+            "The signal is delivered to the parent namespace's init instead."
+          ],
+          "answer": 1,
+          "explanation": "Init can receive only signals it has installed handlers for, even from privileged senders. Signals from an ancestor namespace follow the same rule, except that SIGKILL and SIGSTOP are forcibly delivered when sent from an ancestor namespace. Killing everything happens only when init itself terminates.",
+          "source": {
+            "title": "pid_namespaces(7) - Linux manual page",
+            "url": "https://man7.org/linux/man-pages/man7/pid_namespaces.7.html"
+          }
+        },
+        {
+          "id": "linux-ns-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A container with a memory limit keeps restarting. The service owner says nothing crashed in the application logs. Using cgroup v2, how do you establish whether it is being OOM-killed, and what are your options?",
+          "modelAnswer": "1. Find the container's cgroup directory under the cgroup v2 mount, for example through /proc/PID/cgroup of a process in the container. 2. Read memory.max to confirm the limit and memory.events to check the oom and oom_kill counters. A rising oom_kill count confirms the kernel killed processes in this cgroup. Check memory.high too, since it would throttle without killing. 3. Check memory.oom.group: when it is 1 the whole group is killed together, which can look like the whole container exiting. 4. Decide on the fix: raise the limit if the working set is legitimately larger, fix a leak or lower the application's own heap or cache settings, or set memory.high below memory.max so the workload is throttled and reclaimed before it hits the hard limit. 5. Confirm with the counters after the change and add an alert on oom_kill increases.",
+          "explanation": "In cgroup v2, memory.max is a hard limit that invokes the OOM killer inside the cgroup, and memory.events records oom and oom_kill counts for the cgroup. This lets you confirm a kill that left no trace in application logs, because the process was killed by the kernel and may not have logged anything.",
+          "source": {
+            "title": "Control Group v2 (kernel documentation)",
+            "url": "https://docs.kernel.org/admin-guide/cgroup-v2.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DevOps Daily</string>
+    <string name="title_activity_main">DevOps Daily</string>
+    <string name="package_name">com.taliesin.devopsdaily</string>
+    <string name="custom_url_scheme">com.taliesin.devopsdaily</string>
+</resources>

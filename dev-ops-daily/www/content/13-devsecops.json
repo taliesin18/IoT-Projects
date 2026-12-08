@@ -1,0 +1,32 @@
+{
+  "id": "devsecops",
+  "title": "DevSecOps",
+  "tier": "advanced",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "devsecops-sast-dast-and-sca",
+      "title": "SAST, DAST and SCA"
+    },
+    {
+      "id": "devsecops-vault-and-secret-stores",
+      "title": "Vault and secret stores"
+    },
+    {
+      "id": "devsecops-sboms-signing-and-slsa",
+      "title": "SBOMs, signing and SLSA"
+    },
+    {
+      "id": "devsecops-kubernetes-policy-kyverno-and-opa",
+      "title": "Kubernetes policy: Kyverno and OPA"
+    },
+    {
+      "id": "devsecops-least-privilege-and-zero-trust",
+      "title": "Least privilege and zero trust"
+    },
+    {
+      "id": "devsecops-cis-benchmarks-and-soc-2-basics",
+      "title": "CIS benchmarks and SOC 2 basics"
+    }
+  ]
+}

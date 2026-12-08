@@ -1,0 +1,1170 @@
+{
+  "id": "aws",
+  "title": "Cloud (AWS-first)",
+  "tier": "core",
+  "subtopics": [
+    {
+      "id": "aws-iam",
+      "title": "IAM in depth",
+      "lesson": {
+        "body": "An IAM user is an identity with long-term credentials such as a password or access keys. An IAM role has no long-term credentials. Anything its trust policy allows can assume it and receive temporary security credentials for a role session. AWS recommends federation and roles for both people and workloads, and keeps IAM users for cases that cannot use them. EC2 and Lambda deliver a role's temporary credentials to your code automatically.\n\nA role carries two kinds of policy. The trust policy is a resource-based policy that says who may assume the role. The permissions policy says what the session can do. AWS STS issues the temporary credentials. With role chaining, where one role assumes another, the session is limited to one hour.\n\nPolicy evaluation starts from an implicit deny. AWS looks for an explicit deny in every applicable policy, and a single one ends the evaluation with Deny. Otherwise the request needs an allow. Organizations SCPs and RCPs, identity-based policies, permissions boundaries and session policies each act as a filter, so the result is their intersection. SCPs and boundaries never grant anything on their own. Within one account, identity-based and resource-based policies are combined, and an allow in either is enough for most resources. Role trust policies and KMS key policies are the exceptions, because they must explicitly allow the principal.\n\nLeast privilege means granting only the actions, on specific resources, under specific conditions that a task needs. Start from AWS managed policies and narrow them. IAM Access Analyzer can generate a policy from CloudTrail activity, and last-accessed information shows what to remove.\n\nAzure equivalent: Azure RBAC assigns a role definition to a security principal at a scope, and a matching deny assignment blocks access before any role is considered.",
+        "keyPoints": [
+          "Roles give temporary credentials through STS; keep IAM users for cases that cannot use federation or roles.",
+          "The trust policy says who can assume a role; the permissions policy says what the session can do.",
+          "Everything is denied by default, and one explicit deny always wins.",
+          "SCPs, permissions boundaries and session policies only limit access; they never grant it.",
+          "Role chaining caps the session at one hour.",
+          "Narrow AWS managed policies toward least privilege with Access Analyzer policy generation."
+        ]
+      },
+      "sources": [
+        {
+          "title": "IAM roles",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+        },
+        {
+          "title": "How AWS enforcement code logic evaluates requests to allow or deny access",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+        },
+        {
+          "title": "Policy evaluation logic",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+        },
+        {
+          "title": "Permissions boundaries for IAM entities",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+        },
+        {
+          "title": "Security best practices in IAM",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+        },
+        {
+          "title": "Actions, resources, and condition keys for AWS Identity and Access Management",
+          "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsidentityandaccessmanagementiam.html"
+        },
+        {
+          "title": "Temporary security credentials in IAM",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html"
+        },
+        {
+          "title": "Use an IAM role to grant permissions to applications running on Amazon EC2 instances",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html"
+        },
+        {
+          "title": "Microsoft Learn: What is Azure role-based access control (Azure RBAC)?",
+          "url": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview"
+        }
+      ],
+      "questions": [
+        {
+          "id": "aws-iam-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "How does an IAM role differ from an IAM user?",
+          "options": [
+            "A role is a collection of IAM users that share one password and one pair of access keys for the account",
+            "A role can be used only by AWS services, whereas a user is the only identity that a human can use",
+            "A role has no long-term credentials, and assuming it returns temporary credentials for the session",
+            "A role is attached to a single IAM user and replaces that user's password with auto-rotated access keys"
+          ],
+          "answer": 2,
+          "explanation": "A role has no password or access keys of its own. When it is assumed, the caller receives temporary security credentials for that session. Roles are not tied to one person: they can be assumed by IAM users, other roles, AWS services and externally authenticated users.",
+          "source": {
+            "title": "IAM roles",
+            "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+          }
+        },
+        {
+          "id": "aws-iam-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "An engineer's identity-based policy allows s3:GetObject on a bucket, and the bucket policy allows it too. The account is in an AWS Organization, and none of the SCPs that apply to it contain a statement allowing s3:GetObject. What is the result?",
+          "options": [
+            "Allowed, because identity-based and resource-based policies are combined and SCPs only restrict the root user",
+            "Denied, because an SCP must also allow the action and SCPs never grant permissions by themselves",
+            "Allowed, because a bucket policy in the same account bypasses every AWS Organizations policy",
+            "Denied only when an SCP contains an explicit Deny, because a missing Allow in an SCP is ignored"
+          ],
+          "answer": 1,
+          "explanation": "During evaluation, if there is no applicable Allow statement in the SCPs, the enforcement code returns a final decision of Deny. An action must be allowed by the SCPs and by the other policy types. The last option is wrong because a missing SCP Allow is enough to deny.",
+          "source": {
+            "title": "How AWS enforcement code logic evaluates requests to allow or deny access",
+            "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+          }
+        },
+        {
+          "id": "aws-iam-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "An IAM user has a permissions boundary that allows s3:* and ec2:*. The user's identity-based policy allows s3:* and iam:CreateUser. Which actions can the user perform?",
+          "options": [
+            "All of S3, EC2 and iam:CreateUser, because the three sets of permissions are added together",
+            "All of S3 and EC2, because the boundary grants those permissions on its own",
+            "Only iam:CreateUser, because the identity-based policy is more specific than the boundary",
+            "Only S3 actions, because only actions allowed by both the policy and the boundary apply"
+          ],
+          "answer": 3,
+          "explanation": "A permissions boundary sets the maximum permissions and does not grant any itself. The effective permissions are the intersection of the identity-based policy and the boundary, so only s3:* is in both. EC2 is not granted, and iam:CreateUser is blocked by the boundary.",
+          "source": {
+            "title": "Permissions boundaries for IAM entities",
+            "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+          }
+        },
+        {
+          "id": "aws-iam-04",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A CI role uses its own temporary credentials to assume a second role and requests DurationSeconds of 4 hours. The second role's maximum session duration is set to 12 hours. What happens?",
+          "options": [
+            "The call fails, because role chaining limits the session to one hour whatever the role's maximum is",
+            "The call succeeds with a 4 hour session, because the role's own 12 hour maximum is the only limit",
+            "The call succeeds, but the session is silently shortened to one hour without any error",
+            "The call succeeds with a 12 hour session, because the role's maximum overrides the requested duration"
+          ],
+          "answer": 0,
+          "explanation": "Using one role to assume another is role chaining, which limits the session to a maximum of one hour regardless of the role's configured maximum. Asking for more than one hour in a chained call makes the operation fail, so neither a 4 hour nor a 12 hour session is returned.",
+          "source": {
+            "title": "IAM roles",
+            "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+          }
+        },
+        {
+          "id": "aws-iam-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your platform team wants application developers to create their own IAM roles for their workloads, but a developer must never be able to grant a role more access than the team intends. How do you design this?",
+          "modelAnswer": "1. In practice, define a customer managed policy that lists the maximum permissions any workload role may have, and use it as a permissions boundary. A boundary sets the maximum and grants nothing by itself.\n2. In practice, allow developers to call iam:CreateRole and iam:AttachRolePolicy only with a condition on the iam:PermissionsBoundary key that requires your boundary policy. The Service Authorization Reference lists that key for both actions.\n3. In practice, deny iam:DeleteRolePermissionsBoundary, which also lists the iam:PermissionsBoundary key, and deny edits to the boundary policy itself, so a developer cannot escape the boundary.\n4. In practice, add SCPs at the organization level as account-wide guardrails. They also grant nothing, so developers still need identity-based or resource-based policies.\n5. In practice, review the result with IAM Access Analyzer and last-accessed information, and trim permissions that are not used.",
+          "explanation": "The Service Authorization Reference lists iam:PermissionsBoundary as a condition key for the role actions CreateRole, AttachRolePolicy and DeleteRolePermissionsBoundary, which makes steps 2 and 3 possible. The other steps, and the overall design, are practitioner framing.",
+          "source": {
+            "title": "Actions, resources, and condition keys for AWS Identity and Access Management",
+            "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsidentityandaccessmanagementiam.html"
+          }
+        },
+        {
+          "id": "aws-iam-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "During a review you find access keys for an IAM user hard-coded in the config file of an application that runs on EC2 instances. What do you change, and why?",
+          "modelAnswer": "1. Create an IAM role whose trust policy lets the EC2 service assume it. In practice, attach a permissions policy that grants only what the application needs.\n2. Associate the role with the instances through an instance profile (the console manages the profile for you). The application then obtains temporary credentials from instance metadata, and some AWS SDKs do this automatically.\n3. In practice, remove the keys from the config file, then deactivate and delete the IAM user's access keys.\n4. Restrict iam:PassRole so users can pass only the intended roles to instances and cannot escalate privileges.\n5. In practice, use last-accessed information and Access Analyzer to confirm nothing still depends on the old keys and to narrow the role further.",
+          "explanation": "The EC2 role page recommends roles with temporary credentials over distributing long-term keys to instances, explains the instance profile and metadata flow, and describes PassRole as the control over which roles users can attach. Steps 3 and 5 are practitioner follow-up, not claims from that page.",
+          "source": {
+            "title": "Use an IAM role to grant permissions to applications running on Amazon EC2 instances",
+            "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "aws-vpc",
+      "title": "VPC networking",
+      "lesson": {
+        "body": "A VPC is your logically isolated virtual network, and a subnet is a range of IP addresses inside it. You launch instances into subnets. A route table is a set of routes, each with a destination (a CIDR block or prefix list) and a target such as an internet gateway, NAT gateway, peering connection or VPN connection. The local route covers traffic inside the VPC. When routes overlap, the most specific one wins (longest prefix match).\n\nA public subnet is one whose route table has a route to an internet gateway. A private subnet has no such route. The internet gateway is horizontally scaled and highly available, and for IPv4 it performs one-to-one NAT, so an instance also needs a public IPv4 address or an Elastic IP.\n\nA NAT gateway lets instances in a private subnet start connections to the internet while blocking unsolicited inbound connections. A public NAT gateway lives in a public subnet and needs an Elastic IP. The private subnet's route table sends internet-bound traffic to it, and its own subnet routes to the internet gateway. A standard (zonal) NAT gateway lives in one Availability Zone, so use one per zone, or use a regional NAT gateway that expands across zones automatically. For IPv6, an egress-only internet gateway gives outbound-only access.\n\nSecurity groups work at the instance level, have allow rules only, and are stateful. Network ACLs work at the subnet level, have numbered allow and deny rules evaluated from the lowest number, and are stateless, so return traffic needs its own rule. AWS names security groups the primary control and network ACLs a secondary guard rail.\n\nAzure equivalent: a virtual network with network security groups, which are stateful and use priority-ordered allow and deny rules.",
+        "keyPoints": [
+          "A subnet is public only when its route table has a route to an internet gateway.",
+          "The most specific route (longest prefix) wins when routes overlap.",
+          "A public NAT gateway sits in a public subnet with an Elastic IP; private subnets route to it for outbound-only access.",
+          "A standard NAT gateway is zonal, so use one per Availability Zone, or use a regional NAT gateway.",
+          "Security groups are stateful, allow-only and instance-level; network ACLs are stateless, subnet-level and allow or deny.",
+          "Network ACL rules are evaluated from the lowest number, and the first match applies."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Enable internet access for a VPC using an internet gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html"
+        },
+        {
+          "title": "How route priority works",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html"
+        },
+        {
+          "title": "NAT gateways",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+        },
+        {
+          "title": "NAT gateway basics",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+        },
+        {
+          "title": "Regional NAT gateways for automatic multi-AZ expansion",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
+        },
+        {
+          "title": "NAT gateway use cases",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html"
+        },
+        {
+          "title": "Infrastructure security in Amazon VPC",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/infrastructure-security.html"
+        },
+        {
+          "title": "Control traffic to your AWS resources using security groups",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+        },
+        {
+          "title": "Control subnet traffic with network access control lists",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+        },
+        {
+          "title": "Microsoft Learn: Azure network security groups overview",
+          "url": "https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview"
+        }
+      ],
+      "questions": [
+        {
+          "id": "aws-vpc-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What makes a subnet a public subnet in an AWS VPC?",
+          "options": [
+            "Its route table has a route to an internet gateway",
+            "It contains at least one instance that has been given a public IPv4 address",
+            "Its network ACL allows inbound traffic from 0.0.0.0/0 on every port",
+            "It hosts a NAT gateway that has an Elastic IP address attached to it"
+          ],
+          "answer": 0,
+          "explanation": "A subnet is public when it is associated with a route table that has a route to an internet gateway, and private when it is not. A public IP address, a permissive network ACL or a NAT gateway does not change the subnet type.",
+          "source": {
+            "title": "Enable internet access for a VPC using an internet gateway",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html"
+          }
+        },
+        {
+          "id": "aws-vpc-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "An instance sits in a subnet whose route table has no route to an internet gateway. It has a public IPv4 address, and its security group allows all outbound traffic. Can it communicate with the internet?",
+          "options": [
+            "Yes, because the public IPv4 address alone makes the instance reachable from the internet",
+            "Yes, because the security group allows outbound traffic and the instance performs its own NAT",
+            "Yes for outbound connections only, because a public address blocks inbound connections by default",
+            "No, because a public IPv4 address does nothing without a route to the internet gateway"
+          ],
+          "answer": 3,
+          "explanation": "The documentation says instances in a private subnet cannot communicate with the internet even if they have public IP addresses, because there is no route to the internet gateway. The internet gateway performs the NAT for IPv4, not the instance.",
+          "source": {
+            "title": "Enable internet access for a VPC using an internet gateway",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html"
+          }
+        },
+        {
+          "id": "aws-vpc-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A web server's security group allows inbound TCP 443. The subnet's network ACL has an inbound rule allowing TCP 443, but its outbound rules explicitly deny all traffic. What happens to the server's responses?",
+          "options": [
+            "They are allowed, because the stateful security group overrides the network ACL for return traffic",
+            "They are blocked, because network ACLs are stateless and their outbound rules apply to return traffic",
+            "They are allowed, because network ACLs evaluate only the traffic that enters a subnet",
+            "They are blocked only until a matching outbound rule is added to the security group"
+          ],
+          "answer": 1,
+          "explanation": "Network ACLs are stateless, so responses to allowed inbound traffic are not automatically allowed, and the subnet's outbound rules are evaluated when traffic leaves the subnet. Security group statefulness does not bypass the network ACL layer.",
+          "source": {
+            "title": "Control subnet traffic with network access control lists",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+          }
+        },
+        {
+          "id": "aws-vpc-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A subnet route table has these routes: 10.0.0.0/16 to local, 172.31.0.0/16 to a peering connection, and 0.0.0.0/0 to an internet gateway. Where does traffic to 172.31.8.20 go?",
+          "options": [
+            "To the internet gateway, because routes to gateways take priority over peering routes",
+            "To the local route, because the local route is always chosen first for any private address",
+            "To the peering connection, because the most specific matching route is used",
+            "Nowhere, because overlapping routes are not allowed in the same route table"
+          ],
+          "answer": 2,
+          "explanation": "AWS uses the most specific route that matches the traffic (longest prefix match). The 172.31.0.0/16 route is more specific than 0.0.0.0/0, so it wins. The local route covers only the VPC CIDR, 10.0.0.0/16.",
+          "source": {
+            "title": "How route priority works",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html"
+          }
+        },
+        {
+          "id": "aws-vpc-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your VPC has private subnets in three Availability Zones, and all of them route 0.0.0.0/0 to one NAT gateway in zone A. Zone A has an outage, and workloads in zones B and C can no longer reach the internet. How do you restore access, and how do you prevent a repeat?",
+          "modelAnswer": "1. Explain the cause: a standard (zonal) NAT gateway operates in a single Availability Zone. Private subnets in other zones that route to it depend on that one zone, so they lose internet access when it fails.\n2. Restore access by creating a NAT gateway in a public subnet in a healthy zone and pointing the private route tables at it.\n3. Prevent a repeat with either option. Create a zonal NAT gateway in each Availability Zone and route each zone's private subnets to the one in the same zone. Or create a regional NAT gateway, which expands across zones with your workloads, needs no public subnet and provides high availability by default.\n4. In practice, weigh the extra NAT gateway cost against the outage risk. A regional NAT gateway can take up to 60 minutes to expand to a new zone, and it does not support private NAT.",
+          "explanation": "The regional NAT gateways page describes standard (zonal) NAT gateways as operating in a single Availability Zone, the per-zone setup used for high availability, and regional NAT gateways as the automatic multi-zone alternative, including the 60 minute expansion time and the lack of private NAT. The cost remark in step 4 is practitioner framing.",
+          "source": {
+            "title": "Regional NAT gateways for automatic multi-AZ expansion",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
+          }
+        },
+        {
+          "id": "aws-vpc-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "Instances in a private subnet cannot download OS updates from the internet. You are told the VPC has a NAT gateway. How do you troubleshoot?",
+          "modelAnswer": "1. Check the private subnet's route table. It needs the local route plus a route sending 0.0.0.0/0 to the NAT gateway. Without the second route the subnet has no internet path.\n2. For a standard (zonal) NAT gateway, check that it is a public one, sits in a public subnet and has an Elastic IP.\n3. For that design, check the NAT gateway's subnet route table. It must send 0.0.0.0/0 to the internet gateway, because the NAT gateway reaches the internet through it.\n4. In practice, check the instance security group's outbound rules and the network ACLs on both subnets, in both directions, since network ACLs are stateless.\n5. Test from an instance in the private subnet, for example with ping or traceroute, and look for the NAT gateway's private address in the path.",
+          "explanation": "The NAT gateway use cases page shows the route tables for the standard zonal design: the private subnet routes to the NAT gateway, and the public subnet that holds the NAT gateway routes to the internet gateway. It also describes testing with traceroute. Step 4 is general troubleshooting practice.",
+          "source": {
+            "title": "NAT gateway use cases",
+            "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "aws-compute",
+      "title": "Compute: EC2, ASG, ECS, EKS, Lambda",
+      "lesson": {
+        "body": "Choosing AWS compute is mostly a trade of control against management overhead. Amazon EC2 virtual machines give you the operating system, instance type and full software stack, and you handle setup, scaling, patching and security. An EC2 Auto Scaling group keeps a fleet between your minimum and maximum size at the desired capacity. It launches instances from a launch template, replaces unhealthy ones, balances them across Availability Zones and registers them with a load balancer.\n\nFor containers, choose the orchestrator first. Amazon ECS is the AWS-native orchestrator with lower operational overhead and no Kubernetes control plane to manage. Amazon EKS is managed Kubernetes. Choose it for the Kubernetes API and ecosystem, portability across clouds and on premises, or existing Kubernetes skills. Then choose capacity. AWS Fargate is serverless container compute with no instances to manage, but ECS tasks on Fargate are limited to 32 vCPU and 244 GiB (Linux) and have no GPU support. ECS Managed Instances and EKS Auto Mode keep the flexibility of EC2 instances while AWS provisions, patches and scales them. Self-managed EC2 gives the most control and the most responsibility.\n\nAWS Lambda runs code without servers in response to events. It scales automatically, scales to zero for event functions, and bills per request and duration. It suits processing events from queues, streams, S3 and schedules. In practice, check the per-invocation duration limit before choosing it for long-running work.\n\nAzure equivalent: Azure Virtual Machines with scale sets, Azure Kubernetes Service (AKS) and Azure Functions.",
+        "keyPoints": [
+          "Pick by control versus management overhead: EC2 gives the most control, serverless the least overhead.",
+          "An Auto Scaling group keeps capacity between minimum and maximum, replaces unhealthy instances and spans Availability Zones.",
+          "Choose the orchestrator first: ECS for AWS-native simplicity, EKS for the Kubernetes API, portability or existing skills.",
+          "Fargate is serverless, but ECS tasks on Fargate are capped at 32 vCPU and 244 GiB (Linux) and have no GPU support.",
+          "ECS Managed Instances and EKS Auto Mode give EC2 flexibility while AWS manages the instances.",
+          "Lambda fits event-driven work, scales per event and bills per request and duration."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Choosing an AWS compute service - AWS Decision Guides",
+          "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-compute-service.html"
+        },
+        {
+          "title": "Choosing an AWS container service - AWS Decision Guides",
+          "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html"
+        },
+        {
+          "title": "What is Amazon EC2 Auto Scaling?",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html"
+        },
+        {
+          "title": "What is Amazon Elastic Container Service?",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html"
+        },
+        {
+          "title": "What is Amazon EKS?",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html"
+        },
+        {
+          "title": "What is AWS Lambda?",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+        },
+        {
+          "title": "Microsoft Learn: Choose an Azure compute service",
+          "url": "https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/compute-decision-tree"
+        }
+      ],
+      "questions": [
+        {
+          "id": "aws-compute-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which workload is the best fit for AWS Lambda event functions?",
+          "options": [
+            "A database server that must keep state on a local disk and run continuously for months",
+            "Processing messages that arrive in a queue or objects that land in an S3 bucket",
+            "Training a large machine learning model on GPUs over several days",
+            "Running a self-managed Kubernetes control plane for a platform team"
+          ],
+          "answer": 1,
+          "explanation": "The AWS decision guide recommends Lambda Event Functions for processing events from queues, streams, Amazon S3, schedules or other AWS services. Long-running stateful servers, GPU training and Kubernetes control planes need other compute choices.",
+          "source": {
+            "title": "Choosing an AWS compute service - AWS Decision Guides",
+            "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-compute-service.html"
+          }
+        },
+        {
+          "id": "aws-compute-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "An instance in an EC2 Auto Scaling group becomes impaired. What does Auto Scaling do?",
+          "options": [
+            "It leaves the instance running and only sends a notification until an operator terminates it",
+            "It terminates the instance but waits for a scaling policy to fire before launching a replacement",
+            "It replaces the impaired instance to maintain the desired capacity",
+            "It stops the instance and keeps it in the group until someone repairs it by hand"
+          ],
+          "answer": 2,
+          "explanation": "EC2 Auto Scaling monitors instance health using EC2 health checks, and optionally custom checks, and replaces terminated or impaired instances to maintain the desired capacity.",
+          "source": {
+            "title": "What is Amazon EC2 Auto Scaling?",
+            "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html"
+          }
+        },
+        {
+          "id": "aws-compute-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A platform team with strong Kubernetes skills wants to keep the same Kubernetes API and tooling on AWS and in other environments. Which choice fits best?",
+          "options": [
+            "Amazon EKS, because it is managed Kubernetes with the standard API",
+            "Amazon ECS on Fargate, because ECS is the only orchestrator that can run containers outside AWS",
+            "Amazon ECS on EC2, because as an AWS-native orchestrator it exposes the standard Kubernetes API",
+            "AWS Fargate, because it is a managed Kubernetes distribution that also runs on premises"
+          ],
+          "answer": 0,
+          "explanation": "The container decision guide recommends EKS for the Kubernetes API and ecosystem, portability across clouds and on-premises environments through standard Kubernetes APIs, and existing Kubernetes skills. ECS is an AWS-native orchestrator, not a Kubernetes one, and Fargate is a serverless compute engine for containers, not a Kubernetes distribution. ECS is also not the only option off AWS: ECS Anywhere, EKS Anywhere and EKS Hybrid Nodes exist.",
+          "source": {
+            "title": "Choosing an AWS container service - AWS Decision Guides",
+            "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html"
+          }
+        },
+        {
+          "id": "aws-compute-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A containerized inference service on Amazon ECS needs GPU instances, and the team does not want to patch or scale the EC2 instances themselves. Which capacity option fits?",
+          "options": [
+            "ECS on AWS Fargate, because it removes instance management entirely and supports GPU instance types",
+            "Self-managed EC2 instances in an Auto Scaling group, because AWS then handles patching for you",
+            "AWS Lambda Event Functions, because they provide GPU instances through a managed runtime",
+            "Amazon ECS Managed Instances, because AWS manages the EC2 instances and GPU types are supported"
+          ],
+          "answer": 3,
+          "explanation": "ECS Managed Instances runs containers on EC2 instance types, including GPU types, while AWS provisions, patches and scales the instances. In the decision guide's matrix, ECS on Fargate has no GPU support, and with self-managed EC2 you handle patching and scaling yourself.",
+          "source": {
+            "title": "Choosing an AWS container service - AWS Decision Guides",
+            "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html"
+          }
+        },
+        {
+          "id": "aws-compute-05",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "What is a key difference between Amazon EKS Auto Mode and EKS managed node groups?",
+          "options": [
+            "Auto Mode runs pods only on Fargate, while managed node groups run only on EC2 instances",
+            "Auto Mode has AWS manage the node OS and lifecycle, while with node groups you trigger the updates",
+            "Auto Mode requires you to run Cluster Autoscaler yourself, while node groups scale through AWS-managed Karpenter",
+            "Auto Mode manages only the control plane, while node groups also have AWS manage the operating system on the nodes"
+          ],
+          "answer": 1,
+          "explanation": "In Auto Mode, AWS provisions nodes and manages the OS, including patching and upgrades, and scaling uses AWS-managed Karpenter. With managed node groups, AWS provisions EC2 nodes but you manage the node group configuration and trigger updates, and you configure the autoscaler. The control plane is managed by AWS in both cases.",
+          "source": {
+            "title": "Choosing an AWS container service - AWS Decision Guides",
+            "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html"
+          }
+        },
+        {
+          "id": "aws-compute-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "You are asked to pick compute for three workloads: a function that resizes images whenever a file lands in S3, a set of about twenty containerized microservices run by a small team with no Kubernetes experience, and a legacy application that needs control of the operating system and instance type. What do you recommend?",
+          "modelAnswer": "1. Image resizing on S3 events: AWS Lambda, because it is event-driven, needs no servers and bills per request and duration.\n2. Microservices: choose the orchestrator first. ECS is the AWS-native option with lower operational overhead and no Kubernetes control plane to run, so it fits a team without Kubernetes skills. Then pick the capacity. Fargate removes instance management if the tasks fit within its limits, and ECS Managed Instances is the next step if you need EC2 features such as GPU.\n3. Legacy application: Amazon EC2, because it gives control of the OS, instance type and software stack. Put it in an Auto Scaling group with health checks and several Availability Zones for resilience.\n4. State the trade-off: more control means more patching and scaling work for your team.",
+          "explanation": "The compute decision guide maps these goals to virtual machines on EC2 with Auto Scaling, containers on ECS or EKS, and Lambda for event processing. The container guide recommends ECS when you prefer not to manage a Kubernetes control plane.",
+          "source": {
+            "title": "Choosing an AWS compute service - AWS Decision Guides",
+            "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-compute-service.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "aws-storage",
+      "title": "Storage: S3, EBS, EFS",
+      "lesson": {
+        "body": "S3, EBS and EFS store data in three different ways. Amazon S3 is object storage: objects (data plus metadata) live in buckets and are addressed by key. Amazon EBS is block storage: a volume attaches to an EC2 instance and is used like a local hard drive. Amazon EFS is a managed file system for NFS version 4.1 and 4.0 clients, so many compute resources can share it. Windows-based EC2 instances are not supported. On Azure, the counterparts are Blob Storage, managed disks and Azure Files.\n\nS3 gives strong read-after-write consistency for PUT and DELETE requests in all Regions, and a list right after a write shows the new object. Updates to a single key are atomic, but there are no atomic updates across keys and no locking for concurrent writers. Apart from the Reduced Redundancy class, which AWS does not recommend, S3 storage classes are designed for 99.999999999% durability. Standard is the default. Standard-IA and One Zone-IA add retrieval fees, a 30-day minimum duration and a 128 KB minimum billable size, and One Zone-IA keeps data in one Availability Zone. Intelligent-Tiering moves objects between access tiers automatically, with no retrieval fees. A lifecycle configuration transitions objects to other classes or expires them, and it applies to existing and new objects.\n\nNew S3 objects are encrypted at rest with SSE-S3 by default, and SSE-KMS adds control over the keys. Buckets are private, Block Public Access is on and ACLs are disabled by default, and AWS recommends IAM and bucket policies over ACLs. For single-AZ volumes, EBS replicates data across multiple servers within one Availability Zone, and snapshots are point-in-time backups. EFS Regional file systems store data across multiple Availability Zones, while One Zone file systems use a single one.",
+        "keyPoints": [
+          "S3 is object storage, EBS is block storage attached to EC2, and EFS is a shared NFS file system.",
+          "S3 gives strong read-after-write consistency, but updates are atomic only per key and writers are not locked.",
+          "Storage classes trade cost against retrieval fees, minimum duration and AZ resilience; One Zone-IA does not survive the loss of its AZ.",
+          "Lifecycle rules transition or expire objects, and they apply to existing objects too.",
+          "New S3 objects get SSE-S3 encryption by default; buckets are private and ACLs are disabled by default.",
+          "EBS replicates single-AZ volume data within one AZ, and snapshots are its point-in-time backups."
+        ]
+      },
+      "sources": [
+        {
+          "title": "What is Amazon S3?",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"
+        },
+        {
+          "title": "Understanding and managing Amazon S3 storage classes",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+        },
+        {
+          "title": "Managing the lifecycle of objects",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html"
+        },
+        {
+          "title": "Setting default server-side encryption behavior for Amazon S3 buckets",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-encryption.html"
+        },
+        {
+          "title": "Controlling ownership of objects and disabling ACLs for your bucket",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html"
+        },
+        {
+          "title": "What is Amazon Elastic Block Store?",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html"
+        },
+        {
+          "title": "What is Amazon Elastic File System?",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+        },
+        {
+          "title": "Introduction to Azure Storage (Microsoft Learn)",
+          "url": "https://learn.microsoft.com/en-us/azure/storage/common/storage-introduction"
+        }
+      ],
+      "questions": [
+        {
+          "id": "aws-st-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Several Linux EC2 instances and containers must read and write the same shared directory over NFS at the same time. Which AWS storage service fits best?",
+          "options": [
+            "Amazon S3, using a general purpose bucket",
+            "A single Amazon EBS volume attached to every instance",
+            "Amazon EFS",
+            "Amazon S3 Glacier Flexible Retrieval"
+          ],
+          "answer": 2,
+          "explanation": "EFS is a managed file system that supports NFS versions 4.1 and 4.0 and can be used from EC2, ECS, EKS, Lambda and Fargate, so many compute resources can share it. S3 is object storage, not an NFS file system.",
+          "source": {
+            "title": "What is Amazon Elastic File System?",
+            "url": "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+          }
+        },
+        {
+          "id": "aws-st-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "An application overwrites an existing S3 object and receives a successful response. It then immediately reads the same key. What does S3 return?",
+          "options": [
+            "The new data",
+            "Either the old or the new data for a short time",
+            "The old data until the index catches up",
+            "A 404 error until the overwrite has propagated"
+          ],
+          "answer": 0,
+          "explanation": "S3 provides strong read-after-write consistency for PUT and DELETE requests in all Regions, including overwrites, so the read returns the new data. Concurrent writers are a separate matter: S3 uses last-writer-wins and has no object locking.",
+          "source": {
+            "title": "What is Amazon S3?",
+            "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"
+          }
+        },
+        {
+          "id": "aws-st-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Which S3 storage class is designed for long-lived, infrequently accessed data that you can re-create, with millisecond access, kept in a single Availability Zone?",
+          "options": [
+            "S3 Standard-IA",
+            "S3 Glacier Flexible Retrieval",
+            "S3 Intelligent-Tiering",
+            "S3 One Zone-IA"
+          ],
+          "answer": 3,
+          "explanation": "S3 One Zone-IA stores data in one Availability Zone and is not resilient to the loss of that zone, so it suits data you can re-create. Standard-IA spreads data across at least three zones, Glacier Flexible Retrieval is archived and must be restored before access, and Intelligent-Tiering targets unknown or changing access patterns.",
+          "source": {
+            "title": "Understanding and managing Amazon S3 storage classes",
+            "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+          }
+        },
+        {
+          "id": "aws-st-04",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A bucket policy on a general purpose bucket denies all S3 actions to all principals. A lifecycle rule on the same bucket expires objects after 30 days. What happens when objects reach 30 days?",
+          "options": [
+            "The expiration fails until the Deny statement is removed from the bucket policy",
+            "Lifecycle still expires them; a bucket policy cannot block it",
+            "Lifecycle expires them, but only if the bucket owner account is exempted from the Deny",
+            "The rule runs only if the policy makes an exception for the S3 service principal"
+          ],
+          "answer": 1,
+          "explanation": "For general purpose buckets, a bucket policy cannot prevent deletions or transitions made by an S3 Lifecycle rule. Even a policy that denies all actions for all principals leaves the lifecycle configuration working as normal.",
+          "source": {
+            "title": "Managing the lifecycle of objects",
+            "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html"
+          }
+        },
+        {
+          "id": "aws-st-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What does Amazon EBS Multi-Attach allow?",
+          "options": [
+            "Attaching any EBS volume type to instances in several Availability Zones",
+            "Attaching one io1 or io2 volume to several instances in one AZ",
+            "Attaching one gp3 volume to several instances in one AZ",
+            "Attaching one io1 volume to instances in different AWS Regions"
+          ],
+          "answer": 1,
+          "explanation": "Multi-Attach lets a single Provisioned IOPS SSD volume (io1 or io2) attach to multiple instances in the same Availability Zone, so data stays accessible if one instance fails. It is not available across zones or Regions.",
+          "source": {
+            "title": "What is Amazon Elastic Block Store?",
+            "url": "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html"
+          }
+        },
+        {
+          "id": "aws-st-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A partner's AWS account uploads files into a bucket in your account. Security wants your team to own every object and manage access in one place, with no per-object ACL surprises. What do you configure and what do you check first?",
+          "modelAnswer": "1. First check what already exists: review bucket and object ACLs and migrate the permissions they grant into policies, identify requests that relied on ACLs, and review bucket policies that use ACL-related condition keys.\n2. Then use the Bucket owner enforced setting of S3 Object Ownership. It is the default for new buckets, it disables ACLs, and the bucket owner owns and controls every object.\n3. Grant the partner access with a bucket policy, because access is then decided by policies alone.\n4. Tell the partner that uploads must either specify no ACL or use bucket-owner-full-control. Any other ACL fails with a 400 error, AccessControlListNotSupported.\n5. Remember it can be undone: if you switch back to a setting that enables ACLs, the old ACL permissions that you did not migrate are restored.",
+          "explanation": "The Object Ownership page describes the three settings, the default of disabled ACLs on new buckets, the prerequisites before disabling ACLs on an existing bucket, the upload rules and the error code.",
+          "source": {
+            "title": "Controlling ownership of objects and disabling ACLs for your bucket",
+            "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html"
+          }
+        },
+        {
+          "id": "aws-st-07",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Your team uploads objects to a new S3 bucket without setting any encryption options. How are the objects stored at rest?",
+          "options": [
+            "Unencrypted, until default encryption is turned on for the bucket",
+            "Encrypted with SSE-KMS, using a key you must create first",
+            "Encrypted with SSE-C, so every request must supply a key",
+            "Encrypted with SSE-S3, applied automatically at no extra cost"
+          ],
+          "answer": 3,
+          "explanation": "S3 applies server-side encryption with S3 managed keys (SSE-S3) as the base level of encryption for every bucket. Since January 5, 2023, all new object uploads are encrypted automatically at no additional cost. SSE-KMS is an opt-in choice for more control over keys.",
+          "source": {
+            "title": "Setting default server-side encryption behavior for Amazon S3 buckets",
+            "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-encryption.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "aws-databases",
+      "title": "Databases: RDS and DynamoDB",
+      "lesson": {
+        "body": "Amazon RDS is a managed relational database service. It runs MariaDB, MySQL, Oracle, PostgreSQL, SQL Server and Db2, and AWS handles backups, patching, failure detection and high availability, while you own query tuning. DynamoDB is a serverless, fully managed NoSQL database with key-value and document models. It has no JOIN operator, so you design tables around access patterns and denormalize. On Azure, Azure SQL Database is the managed relational counterpart, and Azure Cosmos DB also spreads data by a partition key.\n\nDo not confuse Multi-AZ with read replicas. A Multi-AZ DB instance deployment keeps a synchronous standby in another Availability Zone for failover, and that standby cannot serve reads. A read replica is a read-only copy updated asynchronously, so it can lag. Use it to scale reads or for disaster recovery, including in another Region. You create replicas manually, because RDS does not autoscale them. Automated backups keep a retention period of 0 to 35 days, where 0 disables them. RDS uploads transaction logs to S3 every five minutes, and a point-in-time restore creates a new DB instance.\n\nDynamoDB has two capacity modes. On-demand, the default and recommended mode, bills per request and instantly accommodates up to double the previous peak. Provisioned mode needs read and write capacity units, is billed as provisioned and can use auto scaling for steady, predictable workloads. Each partition is designed for at most 3,000 read units and 1,000 write units per second, so choose a partition key with many values that are accessed evenly. User ID is good, while a status code or a rounded date is bad. Write sharding adds a suffix to spread writes. Point-in-time recovery keeps up to 35 days at per-second granularity.",
+        "keyPoints": [
+          "RDS is a managed relational service; DynamoDB is a serverless NoSQL database with no JOIN operator.",
+          "A Multi-AZ DB instance standby is synchronous and for failover only; read replicas are asynchronous and serve reads.",
+          "RDS backup retention is 0 to 35 days, and a point-in-time restore creates a new DB instance.",
+          "DynamoDB on-demand bills per request; provisioned mode uses capacity units with optional auto scaling.",
+          "Pick a partition key with many values accessed evenly, and shard hot keys with suffixes.",
+          "DynamoDB point-in-time recovery keeps up to 35 days at per-second granularity."
+        ]
+      },
+      "sources": [
+        {
+          "title": "What is Amazon Relational Database Service (Amazon RDS)?",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+        },
+        {
+          "title": "Multi-AZ DB instance deployments for Amazon RDS",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+        },
+        {
+          "title": "Working with DB instance read replicas",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+        },
+        {
+          "title": "Backup retention period (Amazon RDS)",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html"
+        },
+        {
+          "title": "Restoring a DB instance to a specified time for Amazon RDS",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html"
+        },
+        {
+          "title": "What is Amazon DynamoDB?",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+        },
+        {
+          "title": "DynamoDB throughput capacity",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
+        },
+        {
+          "title": "DynamoDB on-demand capacity mode",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html"
+        },
+        {
+          "title": "DynamoDB provisioned capacity mode",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+        },
+        {
+          "title": "Designing partition keys to distribute your workload in DynamoDB",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-uniform-load.html"
+        },
+        {
+          "title": "Best practices for designing and using partition keys effectively in DynamoDB",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html"
+        },
+        {
+          "title": "Using write sharding to distribute workloads evenly in your DynamoDB table",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html"
+        },
+        {
+          "title": "Availability Through Local and Zone Redundancy - Azure SQL Database (Microsoft Learn)",
+          "url": "https://learn.microsoft.com/en-us/azure/azure-sql/database/high-availability-sla-local-zone-redundancy"
+        },
+        {
+          "title": "Partitioning and horizontal scaling - Azure Cosmos DB (Microsoft Learn)",
+          "url": "https://learn.microsoft.com/en-us/azure/cosmos-db/partitioning-overview"
+        }
+      ],
+      "questions": [
+        {
+          "id": "aws-db-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What is the main purpose of a Multi-AZ DB instance deployment in Amazon RDS?",
+          "options": [
+            "To scale read traffic by adding read-only copies of the primary instance",
+            "To keep a synchronous standby in another Availability Zone for failover",
+            "To replicate data asynchronously to a standby in another AWS Region",
+            "To spread write traffic across several primary instances at the same time"
+          ],
+          "answer": 1,
+          "explanation": "RDS provisions and maintains a synchronous standby replica in a different Availability Zone, which supports failover and helps protect against instance failure and zone disruption. The page states that it is not a scaling solution for read-only scenarios, because the standby cannot serve read traffic.",
+          "source": {
+            "title": "Multi-AZ DB instance deployments for Amazon RDS",
+            "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+          }
+        },
+        {
+          "id": "aws-db-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You change the backup retention period of an RDS DB instance to 0. What is the result?",
+          "options": [
+            "RDS keeps one daily backup for 24 hours",
+            "RDS falls back to the default of seven days",
+            "Backups are kept until the instance is deleted",
+            "Automated backups are disabled"
+          ],
+          "answer": 3,
+          "explanation": "A DB instance can have a retention period from 0 to 35 days, and 0 disables automated backups. The page also warns that changing the period from 0 to a nonzero value, or the reverse, causes an outage.",
+          "source": {
+            "title": "Backup retention period (Amazon RDS)",
+            "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html"
+          }
+        },
+        {
+          "id": "aws-db-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Someone runs a bad DELETE on an RDS instance at 14:05, and automated backups are on. How does a point-in-time restore to 14:00 work?",
+          "options": [
+            "It creates a new DB instance at that time and leaves the source unchanged",
+            "It rewinds the source DB instance in place, discarding every change after 14:00",
+            "It restores only the latest daily snapshot, with no finer choice of time of day",
+            "It promotes a read replica that was lagging behind the source by some minutes"
+          ],
+          "answer": 0,
+          "explanation": "A point-in-time restore creates a new DB instance without modifying the source. RDS uploads transaction logs to S3 every five minutes, and you can restore to any time within the backup retention period.",
+          "source": {
+            "title": "Restoring a DB instance to a specified time for Amazon RDS",
+            "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html"
+          }
+        },
+        {
+          "id": "aws-db-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A new DynamoDB table will see spiky, unpredictable traffic, and the team wants no capacity planning. Which throughput mode fits best?",
+          "options": [
+            "Provisioned mode with a high fixed number of capacity units",
+            "Provisioned mode with auto scaling and a tight maximum",
+            "On-demand mode",
+            "Provisioned mode in front of a DAX cache"
+          ],
+          "answer": 2,
+          "explanation": "On-demand mode lets you create a table without capacity planning and bills per request, and it is the default and recommended mode. The page points to provisioned mode for steady workloads with predictable growth, where you can forecast capacity.",
+          "source": {
+            "title": "DynamoDB throughput capacity",
+            "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
+          }
+        },
+        {
+          "id": "aws-db-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Why is an item creation date, rounded to the day, a poor DynamoDB partition key?",
+          "options": [
+            "A date value cannot be stored in a partition key attribute at all",
+            "DynamoDB hashes equal dates onto several different partitions anyway",
+            "A rounded date forces every query to include a sort key condition",
+            "All of a day's new items go to one key value and one partition"
+          ],
+          "answer": 3,
+          "explanation": "With a partition key of the rounded creation date, all new items on a given day are written to that single partition key value and its physical partition. That creates a hot partition that can throttle writes and wastes provisioned capacity. A key such as user ID spreads requests better.",
+          "source": {
+            "title": "Designing partition keys to distribute your workload in DynamoDB",
+            "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-uniform-load.html"
+          }
+        },
+        {
+          "id": "aws-db-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A bad deployment corrupted items in a DynamoDB table 10 days ago, and you only notice now. Point-in-time recovery was on, with the recovery period set to 35 days. Which statement is correct?",
+          "options": [
+            "Only the last 7 days are recoverable, and only at hourly granularity, so the data is gone",
+            "You can restore to a second just before the deployment",
+            "The restore is possible, but it would use provisioned write capacity on the source table",
+            "Only changes from the most recent 24 hours can be restored, so the data is gone for good"
+          ],
+          "answer": 1,
+          "explanation": "Point-in-time recovery restores a table to any point in time, to the second, within the last 35 days, and the recovery period can be set between 1 and 35 days, so a point 10 days back is recoverable. Continuous backups and restores do not use provisioned capacity and do not affect performance or availability.",
+          "source": {
+            "title": "What is Amazon DynamoDB?",
+            "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+          }
+        },
+        {
+          "id": "aws-db-07",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "Reporting queries are slowing your production RDS primary. A teammate proposes enabling Multi-AZ and pointing the reports at the standby. How do you respond?",
+          "modelAnswer": "1. Explain that the standby in a Multi-AZ DB instance deployment copies data synchronously for high availability and cannot serve read traffic, so the plan will not work.\n2. Create a read replica for reporting. It is a read-only copy that applications connect to like any DB instance.\n3. Warn that replication is asynchronous, so reports can see slightly stale data.\n4. Note that you must create replicas manually, because RDS does not autoscale them, and delete them when they are no longer needed.\n5. Keep Multi-AZ for failover if you need it. A replica can sit alongside a Multi-AZ deployment, and a replica can also be promoted to a standalone instance for disaster recovery.",
+          "explanation": "The read replica page lists reporting as a use case, says updates are copied asynchronously, says replicas are created manually, and says a standby replica in a Multi-AZ deployment cannot serve read traffic.",
+          "source": {
+            "title": "Working with DB instance read replicas",
+            "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+          }
+        },
+        {
+          "id": "aws-db-08",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "An ingestion table in DynamoDB uses today's date as the partition key and an event ID as the sort key. At peak, writes throttle even though total table capacity looks sufficient. How do you diagnose and fix it?",
+          "modelAnswer": "1. Diagnose a hot partition key: every item written on a given day shares one partition key value, so one partition takes all of that day's write load.\n2. Expand the key space with write sharding. Append a suffix to the date, for example a random number from 1 to N, so writes spread across many partition key values.\n3. Accept the read trade-off: to read a whole day you must query every suffix and merge the results in the application.\n4. If you often fetch by order ID, use a calculated suffix, such as a hash of the order ID, so a single-item read can recompute the exact key.",
+          "explanation": "The write sharding page describes random and calculated suffixes, the need to query each suffix and merge results, and the benefit of avoiding one hot partition key value that takes all of the workload.",
+          "source": {
+            "title": "Using write sharding to distribute workloads evenly in your DynamoDB table",
+            "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "aws-ha-dr",
+      "title": "High availability and disaster recovery",
+      "lesson": {
+        "body": "An AWS Region is a geographic location where AWS clusters data centers. Public Regions have at least three Availability Zones (AZs). An AZ is one or more discrete data centers with independent power, networking and connectivity. AZs in a Region are meaningfully distant to avoid correlated failures, yet close enough for synchronous replication with single-digit millisecond latency. Regions are isolated from each other, and your data does not exist in another Region unless you replicate it.\n\nMulti-AZ design means spreading compute and data across several AZs so a workload can stay operational if one AZ fails, if architected correctly. EC2 Auto Scaling can spread instances across AZs. Because most common disasters should only impact one zone, a multi-AZ design may already meet much of your risk mitigation.\n\nRecovery targets come from the business. RTO is the maximum acceptable delay between interruption and restoration of service. RPO is the maximum acceptable time since the last data recovery point, so it caps data loss. Tighter targets cost more.\n\nAWS describes four strategies. Backup and restore copies data, code and configuration to another Region and rebuilds on failover. Pilot light replicates data and keeps core infrastructure, with application servers switched off. Warm standby runs a scaled-down but fully functional copy that can serve traffic at once. Multi-site active/active serves traffic from several Regions, is the most complex and costly, and can bring recovery time near zero, though data corruption still depends on backups.\n\nFor failover, prefer data plane operations, which are designed for higher availability than control planes. Automatic failover can fire on false alarms, so manual initiation of automated steps is often used. Test the plan regularly.\n\nAzure equivalent: availability zones are separated datacenter groups within a region, and Azure advises multiple zones for production and multiregion plus multi-zone for mission-critical workloads.",
+        "keyPoints": [
+          "An AZ is one or more data centers with independent power and networking; a Region has at least three.",
+          "Spread compute and data across AZs; most common disasters should only impact one zone, so multi-AZ may cover much of the risk.",
+          "RTO is the maximum acceptable outage time; RPO is the maximum acceptable time since the last recovery point.",
+          "Strategies from cheapest and slowest to costliest and fastest: backup and restore, pilot light, warm standby, active/active.",
+          "Pilot light cannot serve requests until you act; warm standby can serve at reduced capacity at once.",
+          "Prefer data plane operations for failover, and test the plan regularly."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Fault Isolation Boundaries: Availability Zones",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html"
+        },
+        {
+          "title": "AWS Fault Isolation Boundaries: Regions",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regions.html"
+        },
+        {
+          "title": "Disaster Recovery of Workloads on AWS: Business Continuity Plan (BCP)",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/business-continuity-plan-bcp.html"
+        },
+        {
+          "title": "Disaster Recovery of Workloads on AWS: Disaster recovery options in the cloud",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+        },
+        {
+          "title": "Microsoft Learn: What are Azure availability zones?",
+          "url": "https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview"
+        }
+      ],
+      "questions": [
+        {
+          "id": "aws-ha-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does the Recovery Point Objective (RPO) of a workload measure?",
+          "options": [
+            "The maximum acceptable delay between an interruption and restoration of service",
+            "The number of Regions the workload must be deployed to for recovery",
+            "The maximum acceptable amount of time since the last data recovery point",
+            "The time it takes to detect that a disaster has actually happened"
+          ],
+          "answer": 2,
+          "explanation": "RPO is the maximum acceptable time since the last data recovery point, so it sets how much data loss is tolerable. The first option describes RTO, the recovery time objective.",
+          "source": {
+            "title": "Disaster Recovery of Workloads on AWS: Business Continuity Plan (BCP)",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/business-continuity-plan-bcp.html"
+          }
+        },
+        {
+          "id": "aws-ha-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which statement best describes an AWS Availability Zone?",
+          "options": [
+            "A separate geographic location that clusters data centers and holds its own copy of your data automatically",
+            "A single data center building whose racks share one power and cooling system with the other zones in the Region",
+            "A group of edge locations that cache content close to users and fail over to each other",
+            "One or more discrete data centers with independent power, networking and connectivity inside a Region"
+          ],
+          "answer": 3,
+          "explanation": "An AZ is one or more discrete data centers with independent and redundant power, networking and connectivity in a Region. The first option describes a Region, and AZs are designed not to share common points of failure such as generators and cooling.",
+          "source": {
+            "title": "AWS Fault Isolation Boundaries: Availability Zones",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html"
+          }
+        },
+        {
+          "id": "aws-ha-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A recovery Region has databases replicating continuously. The application servers are deployed with code but switched off, and must be turned on and scaled out before any traffic can be served. Which DR strategy is this?",
+          "options": [
+            "Backup and restore",
+            "Pilot light",
+            "Warm standby",
+            "Multi-site active/active"
+          ],
+          "answer": 1,
+          "explanation": "In pilot light the data and core infrastructure are always on while other elements, such as application servers, are switched off until failover. Warm standby differs because everything is already deployed and running at reduced capacity, so it only needs to scale up.",
+          "source": {
+            "title": "Disaster Recovery of Workloads on AWS: Disaster recovery options in the cloud",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+          }
+        },
+        {
+          "id": "aws-ha-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A workload in a recovery Region uses a cross-Region Amazon RDS read replica (not Aurora) kept in sync by continuous asynchronous replication. At failover you need that Region to run the read/write workload. What must you do?",
+          "options": [
+            "Promote the read replica to become the primary instance",
+            "Wait for RDS to promote the replica automatically as soon as the primary Region fails",
+            "Restore the replica from the latest AWS Backup copy, since replicas cannot accept writes",
+            "Point the application at the replica as it is, since read replicas already accept writes"
+          ],
+          "answer": 0,
+          "explanation": "The whitepaper says that when failing over to run a read/write workload from the recovery Region you must promote an RDS read replica to primary. For non-Aurora DB instances this takes a few minutes and includes a reboot. It contrasts this with Aurora global database, where a secondary Region can be promoted in under a minute.",
+          "source": {
+            "title": "Disaster Recovery of Workloads on AWS: Disaster recovery options in the cloud",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+          }
+        },
+        {
+          "id": "aws-ha-05",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "You script a manually initiated failover to a recovery Region and want it to stay dependable during a Regional impairment. Which approach is the more resilient, data plane option?",
+          "options": [
+            "Change the weights of a Route 53 weighted routing policy so all traffic goes to the recovery Region",
+            "Move the Global Accelerator traffic dial so the recovery endpoint takes all of the traffic",
+            "Raise the desired capacity of the recovery Region's Auto Scaling group at the moment of failover",
+            "Toggle ARC-backed Route 53 health checks that act as on/off switches"
+          ],
+          "answer": 3,
+          "explanation": "The whitepaper says Application Recovery Controller health checks used as on/off switches can be flipped through a highly available data plane API. Changing weights and Global Accelerator traffic dials are called control plane operations, and Auto Scaling is a control plane activity, so depending on any of them lowers the resiliency of recovery.",
+          "source": {
+            "title": "Disaster Recovery of Workloads on AWS: Disaster recovery options in the cloud",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+          }
+        },
+        {
+          "id": "aws-ha-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A product owner says the checkout service needs multi-Region active/active because downtime is unacceptable. The service already runs across three Availability Zones in one Region. How do you decide on a DR strategy?",
+          "modelAnswer": "1. Run a business impact analysis to quantify the cost of a disruption and set an RTO and RPO for the workload, weighing the probability of each disaster type and the cost of recovery.\n2. Check what the current design already covers: AZs are designed with meaningful distance between them, so most common disasters hit only one zone, and a multi-AZ design may already meet much of the risk mitigation.\n3. Match the option to criticality: for highly critical workloads consider multiple Regions with data replication and continuous backups, while for less critical ones no DR at all can be a valid, informed decision when the disaster is unlikely.\n4. If the recovery option costs more than the failure or loss it prevents, do not put it in place unless there is a secondary driver such as regulation.\n5. Document the threat, risk, impact and cost of each disaster scenario with its recovery options, and use that record to set recovery objectives per workload.",
+          "explanation": "The BCP page says recovery objectives should not be set in isolation, that highly critical workloads might use multiple Regions while less critical ones may have no DR, that multi-AZ may already meet much of the risk mitigation, and that a recovery option costing more than the loss needs a secondary driver. It also recommends documenting threat, risk, impact and cost for each scenario.",
+          "source": {
+            "title": "Disaster Recovery of Workloads on AWS: Business Continuity Plan (BCP)",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/business-continuity-plan-bcp.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "aws-well-architected",
+      "title": "Well-Architected Framework",
+      "lesson": {
+        "body": "The AWS Well-Architected Framework is a set of foundational questions and best practices for judging whether an architecture follows cloud best practices and what to improve. It rests on six pillars: operational excellence, security, reliability, performance efficiency, cost optimization and sustainability.\n\nYou do not maximize every pillar at once. You make trade-offs based on business context: a development environment might favor cost over reliability, a mission-critical system might accept higher cost for reliability, and an ecommerce site might prioritize performance because it can affect revenue. Security and operational excellence are generally not traded off against the other pillars.\n\nA review is a constructive conversation about architectural decisions, not an audit. The AWS Well-Architected Tool gives a consistent process. You define a workload, answer questions in the Framework lens (which is applied automatically) and any extra lenses, and get an improvement plan. High risk issues (HRIs) are foundational, must-do practices that were missed. Medium risk issues (MRIs) are enabling practices that can substantially improve a workload. Risks are guidelines: if a business reason prevents a practice, document it. Save a milestone after the first complete review and after each round of improvements to measure progress. Custom lenses let you add your own questions.\n\nFor DevOps teams, the Framework advises distributing architectural ownership to the teams that build and run workloads, supported by practices (standards, patterns, reference architectures, expert reviews) and mechanisms that check standards without manual oversight: infrastructure as code and guardrails such as service control policies, permission boundaries and config rules. Teams also record decisions in architecture decision records. Review at key milestones.\n\nAzure equivalent: the Azure Well-Architected Framework has five pillars (reliability, security, cost optimization, operational excellence, performance efficiency) and an Azure Well-Architected Review assessment.",
+        "keyPoints": [
+          "Six pillars: operational excellence, security, reliability, performance efficiency, cost optimization, sustainability.",
+          "Trade-offs between pillars follow business context; security and operational excellence are generally not traded off.",
+          "A review is a constructive conversation, not an audit.",
+          "HRIs are foundational must-do practices; MRIs are enabling practices that substantially improve a workload.",
+          "Save milestones to measure progress; lenses add domain-specific or custom questions.",
+          "DevOps teams own architecture, using mechanisms such as IaC and guardrails, and record decisions in architecture decision records."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Well-Architected Framework",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html"
+        },
+        {
+          "title": "AWS Well-Architected Framework: Definitions",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"
+        },
+        {
+          "title": "AWS Well-Architected Tool: Workloads",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads.html"
+        },
+        {
+          "title": "AWS Well-Architected Tool: Milestones",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/userguide/milestones.html"
+        },
+        {
+          "title": "AWS Well-Architected Tool: Using lenses",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses.html"
+        },
+        {
+          "title": "Microsoft Learn: Azure Well-Architected Framework",
+          "url": "https://learn.microsoft.com/en-us/azure/well-architected/"
+        },
+        {
+          "title": "Microsoft Learn: Azure Well-Architected Review assessment",
+          "url": "https://learn.microsoft.com/en-us/assessments/azure-architecture-review/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "aws-wa-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which set lists the six pillars of the AWS Well-Architected Framework?",
+          "options": [
+            "Operational excellence, security, availability, scalability, cost optimization and environmental sustainability",
+            "Security, reliability, performance efficiency, cost optimization, regulatory compliance and sustainability",
+            "Operational excellence, security, reliability, performance efficiency, cost optimization and sustainability",
+            "Operational excellence, security, reliability, performance efficiency, cost optimization and scalability"
+          ],
+          "answer": 2,
+          "explanation": "The six pillars are operational excellence, security, reliability, performance efficiency, cost optimization and sustainability. The other options swap in terms that are not pillars.",
+          "source": {
+            "title": "AWS Well-Architected Framework: Definitions",
+            "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"
+          }
+        },
+        {
+          "id": "aws-wa-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "How does the Framework describe the process of reviewing an architecture?",
+          "options": [
+            "An audit that certifies a workload as compliant or non-compliant",
+            "A constructive conversation about architectural decisions and trade-offs",
+            "A one-time sign-off at design time after which the architecture stays fixed",
+            "A mandatory gate that a central team runs before every production deployment"
+          ],
+          "answer": 1,
+          "explanation": "The Framework says the review process is a constructive conversation about architectural decisions and is not an audit mechanism. It also recommends reviews at key milestones and treating architecture as something that evolves.",
+          "source": {
+            "title": "AWS Well-Architected Framework",
+            "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html"
+          }
+        },
+        {
+          "id": "aws-wa-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Which statement about trade-offs between pillars matches the Framework's guidance?",
+          "options": [
+            "The pillars follow a fixed priority order, with reliability first, then cost, then every other pillar",
+            "Any pillar, including security, can be traded away when the project budget is tight",
+            "Reliability must always win, because an outage costs more than any saving from the other pillars",
+            "Business context drives trade-offs, but security and operational excellence generally are not traded off"
+          ],
+          "answer": 3,
+          "explanation": "The Framework says you make trade-offs between pillars based on business context, for example cost over reliability in a development environment. It adds that security and operational excellence are generally not traded off against the other pillars.",
+          "source": {
+            "title": "AWS Well-Architected Framework: Definitions",
+            "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"
+          }
+        },
+        {
+          "id": "aws-wa-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "In a Well-Architected review, what does a high risk issue (HRI) indicate?",
+          "options": [
+            "A choice that may significantly harm the business; the missed practice is a foundational must-do",
+            "A pillar score below a set threshold, which blocks the workload from being deployed until it is fixed",
+            "A service quota in one of the workload's Regions that is close to being exhausted by current usage",
+            "A known vulnerability that an automated scanner found in a running resource of the workload"
+          ],
+          "answer": 0,
+          "explanation": "An HRI is an architectural or operational choice that may cause significant negative impact, and a high risk best practice is a foundational, must-do practice within a pillar. The other options are not part of the Framework's definition of a high risk issue.",
+          "source": {
+            "title": "AWS Well-Architected Framework: Definitions",
+            "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"
+          }
+        },
+        {
+          "id": "aws-wa-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "When should you save a milestone in the AWS Well-Architected Tool?",
+          "options": [
+            "Only when a workload is deleted, to archive its final answers",
+            "Only once, when the workload is first created, before any question has been answered",
+            "After finishing the questions and after each round of improvements, to track progress",
+            "Never by hand, because a milestone is a live view that always shows the current state"
+          ],
+          "answer": 2,
+          "explanation": "A milestone records the state of a workload at a point in time. Save one after you first complete the questions and again each time you improve the workload, so you can compare progress.",
+          "source": {
+            "title": "AWS Well-Architected Tool: Milestones",
+            "url": "https://docs.aws.amazon.com/wellarchitected/latest/userguide/milestones.html"
+          }
+        },
+        {
+          "id": "aws-wa-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "A review of a legacy workload flags a high risk issue that a vendor constraint stops you from fixing this quarter. Leadership asks what you do with it. What is your answer?",
+          "modelAnswer": "1. Treat the finding as guidance, not a verdict: the tool's risks are guidelines, and a specific technical or business reason can mean the real risk is lower than indicated.\n2. Evaluate and measure what not implementing the best practice would mean for this business.\n3. Document the reason and its effect on the best practice in the workload notes.\n4. If you choose not to implement it, document the business-level approval and the reasons, and set the improvement status to Risk Acknowledged.\n5. In practice, revisit it at the next review and save a milestone so progress, or the accepted risk, stays visible.",
+          "explanation": "The Workloads page says HRIs and MRIs are guidelines, that reasons which prevent a best practice may lower the risk, and that AWS suggests documenting those reasons and the business approval. It lists Risk Acknowledged as an improvement status. The last step is practitioner framing.",
+          "source": {
+            "title": "AWS Well-Architected Tool: Workloads",
+            "url": "https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads.html"
+          }
+        },
+        {
+          "id": "aws-wa-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "You lead a platform team supporting 40 product workloads. Management suggests a central architecture board that reviews every design before release. How do you apply the Well-Architected Framework instead?",
+          "modelAnswer": "1. Explain that a centralized architecture overlay does not scale in cloud environments, given the pace of change and teams that need to move independently. The Framework recommends distributing architectural capability to the teams that build and operate workloads.\n2. Provide practices that let each team decide well: shared standards, design patterns, reference architectures and access to experts who review designs.\n3. Provide mechanisms that check standards without manual oversight: infrastructure as code, and guardrails such as service control policies, permission boundaries and config rules that prevent non-compliant deployments.\n4. Record decisions in a lightweight format such as architecture decision records so context is preserved.\n5. Run Well-Architected reviews at key milestones as constructive conversations, and use them to find risks, spot themes across teams and track improvement over time.",
+          "explanation": "The Framework's architecture section describes the move from centralized to distributed architecture, with practices and mechanisms, automated guardrails, decision records and milestone reviews. It states that reviews are constructive conversations and not audits.",
+          "source": {
+            "title": "AWS Well-Architected Framework",
+            "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}

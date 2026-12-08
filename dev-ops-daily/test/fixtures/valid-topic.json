@@ -1,0 +1,40 @@
+{
+  "id": "k8s",
+  "title": "Kubernetes",
+  "tier": "advanced",
+  "subtopics": [
+    {
+      "id": "k8s-troubleshooting",
+      "title": "Troubleshooting pods",
+      "lesson": {
+        "body": "A Pending pod has not been scheduled; describe it and read the events.",
+        "keyPoints": ["Start with kubectl describe pod", "Events explain scheduling failures"]
+      },
+      "sources": [
+        { "title": "Debug Pods", "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/" }
+      ],
+      "questions": [
+        {
+          "id": "k8s-ts-01",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Which command shows why a pod is Pending?",
+          "options": ["kubectl get nodes", "kubectl describe pod", "kubectl top pod"],
+          "answer": 1,
+          "explanation": "describe lists the pod's events, including scheduling failures.",
+          "source": { "title": "Debug Pods", "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/" }
+        },
+        {
+          "id": "k8s-ts-02",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A pod is Pending. What do you check first?",
+          "modelAnswer": "kubectl describe pod for events, then node capacity, taints and PVC binding.",
+          "explanation": "Pending means the scheduler could not place the pod.",
+          "source": { "title": "Debug Pods", "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/" }
+        }
+      ],
+      "verified": { "by": "fact-checker", "date": "2026-12-07" }
+    }
+  ]
+}

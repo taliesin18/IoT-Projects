@@ -1,0 +1,887 @@
+{
+  "id": "cicd",
+  "title": "CI/CD",
+  "tier": "core",
+  "subtopics": [
+    {
+      "id": "cicd-pipeline-stages",
+      "title": "Pipeline stages and the test pyramid",
+      "lesson": {
+        "body": "A CI/CD pipeline takes a change from version control towards release. DORA's continuous integration page says each commit should trigger a build and automated tests that give feedback within a few minutes, and that builds should be automated, numbered and repeatable. In practice, a typical pipeline runs these stages in order: source checkout, build, fast tests, slower integration or acceptance tests, a deploy to staging, then production. Stage names vary by tool.\n\nFast checks run first so that a bad change fails early. DORA's test automation page says faster unit tests should run before slower acceptance tests, and both before manual testing. It also says developers should get feedback from automated tests in under ten minutes.\n\nThe test pyramid describes the mix of tests. Software Engineering at Google gives a very rough guideline of about 80 percent unit tests, 15 percent integration tests and 5 percent end-to-end tests, counted by test case. Small tests are almost always faster and more deterministic, so failures are easier to diagnose. The book names the ice cream cone (many end-to-end tests, few lower-level tests) as an antipattern.\n\nFlaky tests fail nondeterministically. The same chapter says rerunning them only delays addressing the root causes, and that engineers stop reacting to failures once they lose trust in the suite. DORA says flaky tests should not be tolerated.\n\nContinuous delivery and continuous deployment differ at the last step. AWS says delivery keeps a manual step before production, while deployment pushes to production automatically with no explicit approval.",
+        "keyPoints": [
+          "Every commit should trigger a build and automated tests with feedback in minutes (DORA).",
+          "Run fast tests before slow ones so a bad change fails early.",
+          "Google's rough pyramid guideline is 80 percent unit, 15 percent integration, 5 percent end-to-end.",
+          "Rerunning flaky tests delays the real fix and erodes trust in the suite.",
+          "Continuous delivery keeps a manual release decision; continuous deployment does not."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DORA: Continuous integration",
+          "url": "https://dora.dev/capabilities/continuous-integration/"
+        },
+        {
+          "title": "DORA: Test automation",
+          "url": "https://dora.dev/capabilities/test-automation/"
+        },
+        {
+          "title": "Software Engineering at Google, Chapter 11: Testing Overview",
+          "url": "https://abseil.io/resources/swe-book/html/ch11.html"
+        },
+        {
+          "title": "AWS: Continuous Delivery",
+          "url": "https://aws.amazon.com/devops/continuous-delivery/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "cicd-pipe-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which test mix does Google's rough guideline describe for the test pyramid?",
+          "options": [
+            "About 5 percent unit tests, 15 percent integration tests and 80 percent end-to-end tests",
+            "About an equal third each of unit tests, integration tests and end-to-end tests",
+            "About 80 percent unit tests, 15 percent integration tests and 5 percent end-to-end tests",
+            "About 50 percent unit tests and 50 percent end-to-end tests, with no integration tests"
+          ],
+          "answer": 2,
+          "explanation": "The chapter gives a very rough guideline of about 80 percent unit tests, 15 percent integration tests and 5 percent end-to-end tests by test case count. Unit tests form the base because they are fast and stable.",
+          "source": {
+            "title": "Software Engineering at Google, Chapter 11: Testing Overview",
+            "url": "https://abseil.io/resources/swe-book/html/ch11.html"
+          }
+        },
+        {
+          "id": "cicd-pipe-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "In what order does DORA say the different kinds of testing should run?",
+          "options": [
+            "Acceptance tests first, then unit tests, then manual testing at the very end",
+            "Faster unit tests before slower acceptance tests, and both before manual testing",
+            "Manual exploratory testing first, then unit tests, then acceptance tests afterwards",
+            "Slow end-to-end suites first, because they find the most realistic defects early"
+          ],
+          "answer": 1,
+          "explanation": "DORA's test automation page says faster unit tests run before slower acceptance tests, and both run before manual testing. The aim is to validate most work within minutes.",
+          "source": {
+            "title": "DORA: Test automation",
+            "url": "https://dora.dev/capabilities/test-automation/"
+          }
+        },
+        {
+          "id": "cicd-pipe-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A pipeline hides flaky tests by automatically rerunning every failure until it passes. What does Software Engineering at Google say about this approach?",
+          "options": [
+            "It is acceptable long term as long as the rerun count is capped at three attempts",
+            "It is the recommended fix, because most flakiness comes from infrastructure the team cannot control",
+            "It is fine as long as the failures are logged on a dashboard that the team reviews",
+            "It trades compute for engineering time but only delays addressing the root causes"
+          ],
+          "answer": 3,
+          "explanation": "The chapter says rerunning failed tests trades compute for engineering time but only delays dealing with root causes. It also warns that engineers stop reacting to failures once they lose confidence in the suite.",
+          "source": {
+            "title": "Software Engineering at Google, Chapter 11: Testing Overview",
+            "url": "https://abseil.io/resources/swe-book/html/ch11.html"
+          }
+        },
+        {
+          "id": "cicd-pipe-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "How does AWS distinguish continuous delivery from continuous deployment?",
+          "options": [
+            "Delivery keeps a manual step before production, while deployment pushes to production automatically",
+            "Delivery stops after the build stage and deploys nowhere, while deployment adds a staging environment",
+            "Delivery releases every commit to production automatically, while deployment waits for a manual approval",
+            "They are the same practice, and the two names only differ between AWS and other cloud vendors"
+          ],
+          "answer": 0,
+          "explanation": "AWS says continuous delivery keeps a manual step before production, where a developer decides when to release. Continuous deployment pushes to production automatically with no explicit approval.",
+          "source": {
+            "title": "AWS: Continuous Delivery",
+            "url": "https://aws.amazon.com/devops/continuous-delivery/"
+          }
+        },
+        {
+          "id": "cicd-pipe-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your pipeline runs a large end-to-end suite that takes about 40 minutes and fails at random. Developers rerun it or merge anyway. How would you fix this?",
+          "modelAnswer": "1. Treat random failures as defects. DORA says flaky tests should not be tolerated and that failures should point to real defects.\n2. Prune. DORA says a small, reliable, fast suite beats a large one nobody trusts.\n3. Reorder so fast unit tests run first and slower acceptance tests after, aiming for developer feedback in under ten minutes.\n4. When the slow suite or exploratory testing finds a bug, add a unit test so it is caught sooner.\n5. Have developers own the acceptance tests so failures get fixed.\nIn practice, I would also move known flaky tests out of the merge gate while they are repaired.",
+          "explanation": "DORA's test automation page ties pipeline speed and trust together: fast feedback, no tolerance for flaky tests, a small reliable suite, and developers who own the tests.",
+          "source": {
+            "title": "DORA: Test automation",
+            "url": "https://dora.dev/capabilities/test-automation/"
+          }
+        },
+        {
+          "id": "cicd-pipe-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "The main-branch build breaks and the fix is not obvious. What does DORA recommend?",
+          "options": [
+            "Disable the failing test and keep merging so the team's integration frequency does not drop",
+            "Identify the change that caused the break and revert it if it cannot be fixed within minutes",
+            "Wait for the nightly build to confirm the failure before anyone changes anything on the branch",
+            "Let the next committer fix it as part of their own change so that nobody else is blocked"
+          ],
+          "answer": 1,
+          "explanation": "DORA says fixing a broken build takes priority over other work. If it cannot be fixed within a few minutes, the change that caused the break should be identified and reverted.",
+          "source": {
+            "title": "DORA: Continuous integration",
+            "url": "https://dora.dev/capabilities/continuous-integration/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "cicd-tools",
+      "title": "GitHub Actions, GitLab CI and Jenkins",
+      "lesson": {
+        "body": "GitHub Actions defines workflows as YAML files in the .github/workflows directory of a repository. Events such as a push or pull request trigger a workflow, which contains jobs. By default jobs have no dependencies and run in parallel, and the needs keyword makes a job wait for another. A job runs on one runner, with one job per runner at a time. GitHub-hosted runners come as Ubuntu, Windows and macOS, and each workflow run uses a fresh virtual machine. Self-hosted runners cover other operating systems or specific hardware. A matrix can run one job several times with different variable combinations.\n\nGitLab CI/CD defines a pipeline in a .gitlab-ci.yml file in the project. Jobs are grouped into stages. Stages run in sequence while the jobs within a stage run in parallel. If any job in a stage fails, the following stage usually does not run. Runners execute the jobs.\n\nJenkins defines a pipeline in a Jenkinsfile, typically committed to source control. That allows code review of the pipeline, gives an audit trail, and automatically creates builds for branches and pull requests. Declarative syntax uses a pipeline block; scripted syntax uses node blocks. The agent directive allocates an executor and workspace, and a post section can run actions based on the result, such as always, success or failure.\n\nIn practice, the three tools express the same ideas under different names: a trigger, units of work, a machine that runs them (runner or agent), and conditions. Knowing one makes the others quick to read.",
+        "keyPoints": [
+          "GitHub Actions: YAML in .github/workflows; jobs run in parallel unless needs adds an order.",
+          "GitLab CI: .gitlab-ci.yml; stages run in sequence, jobs inside a stage run in parallel.",
+          "Jenkins: a Jenkinsfile in source control, written in declarative or scripted syntax.",
+          "Runners (GitHub, GitLab) and agents (Jenkins) are the machines that execute the work.",
+          "A GitHub matrix runs one job across several variable combinations, such as OS or language version."
+        ]
+      },
+      "sources": [
+        {
+          "title": "GitHub Docs: Understanding GitHub Actions",
+          "url": "https://docs.github.com/en/actions/get-started/understand-github-actions"
+        },
+        {
+          "title": "GitLab Docs: CI/CD pipelines",
+          "url": "https://docs.gitlab.com/ci/pipelines/"
+        },
+        {
+          "title": "Jenkins: Pipeline",
+          "url": "https://www.jenkins.io/doc/book/pipeline/"
+        },
+        {
+          "title": "Jenkins: Pipeline Syntax",
+          "url": "https://www.jenkins.io/doc/book/pipeline/syntax/"
+        },
+        {
+          "title": "Jenkins: Recording tests and artifacts",
+          "url": "https://www.jenkins.io/doc/pipeline/tour/tests-and-artifacts/"
+        },
+        {
+          "title": "GitHub Docs: Using jobs in a workflow",
+          "url": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs"
+        },
+        {
+          "title": "GitHub Docs: Self-hosted runners",
+          "url": "https://docs.github.com/en/actions/concepts/runners/self-hosted-runners"
+        }
+      ],
+      "questions": [
+        {
+          "id": "cicd-tools-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Where are GitHub Actions workflows defined?",
+          "options": [
+            "A single file named workflow.yml placed in the repository root directory",
+            "A directory named .github/workflows that holds one or more YAML files",
+            "A file named .gitlab-ci.yml placed in the repository root directory",
+            "The Actions tab of the web UI, stored only on GitHub's own servers"
+          ],
+          "answer": 1,
+          "explanation": "Workflows are YAML files stored in the .github/workflows directory of a repository, and a repository can contain several of them.",
+          "source": {
+            "title": "GitHub Docs: Understanding GitHub Actions",
+            "url": "https://docs.github.com/en/actions/get-started/understand-github-actions"
+          }
+        },
+        {
+          "id": "cicd-tools-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A GitLab pipeline has stages build, test and deploy, and the test stage holds two jobs. How do they run?",
+          "options": [
+            "Every job in the pipeline runs in parallel, whatever stage it belongs to",
+            "All jobs run one by one in the order they appear in the .gitlab-ci.yml file",
+            "Stages run in parallel, while the jobs inside one stage run in sequence",
+            "Stages run in sequence, while the jobs inside one stage run in parallel"
+          ],
+          "answer": 3,
+          "explanation": "GitLab's docs say stages run in sequence while the jobs in a stage run in parallel. If a job fails, the following stage usually does not run.",
+          "source": {
+            "title": "GitLab Docs: CI/CD pipelines",
+            "url": "https://docs.gitlab.com/ci/pipelines/"
+          }
+        },
+        {
+          "id": "cicd-tools-03",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A GitHub Actions workflow defines the jobs lint, test and package, with no needs keyword. How do they run?",
+          "options": [
+            "In parallel, because jobs have no dependencies unless needs declares them",
+            "In the order written, because each job waits for the one above it",
+            "One at a time, because a workflow uses a single runner for all its jobs",
+            "Only the first job starts automatically, and the others must be started manually"
+          ],
+          "answer": 0,
+          "explanation": "By default, GitHub Actions jobs have no dependencies and run in parallel. A job that depends on another waits for it to finish.",
+          "source": {
+            "title": "GitHub Docs: Understanding GitHub Actions",
+            "url": "https://docs.github.com/en/actions/get-started/understand-github-actions"
+          }
+        },
+        {
+          "id": "cicd-tools-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which benefit does the Jenkins documentation give for keeping the Jenkinsfile in source control?",
+          "options": [
+            "Pipeline builds run on the controller, so no agents or executors are needed",
+            "The Jenkinsfile must use scripted syntax, because declarative cannot live in source control",
+            "The pipeline can be code reviewed and has an audit trail, like other code",
+            "The pipeline can only be edited in the web UI, so changes never need a commit"
+          ],
+          "answer": 2,
+          "explanation": "Jenkins says a Jenkinsfile in source control allows code review of the pipeline, provides an audit trail, and acts as a single source of truth. It also creates pipeline builds for branches and pull requests automatically.",
+          "source": {
+            "title": "Jenkins: Pipeline",
+            "url": "https://www.jenkins.io/doc/book/pipeline/"
+          }
+        },
+        {
+          "id": "cicd-tools-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A declarative Jenkins pipeline runs its tests with a command that does not abort the stage when tests fail, and a post always section records the results with the junit step. Some tests fail. By default, what does Jenkins do next?",
+          "options": [
+            "It marks the build FAILED and stops the pipeline immediately, skipping every later stage",
+            "It marks the build ABORTED and waits for a manual decision before any later stage runs",
+            "It marks the build UNSTABLE and always skips later stages such as the deployment stage",
+            "It marks the build UNSTABLE and continues, unless skipStagesAfterUnstable is set"
+          ],
+          "answer": 3,
+          "explanation": "Jenkins marks a build with failing tests UNSTABLE, which is different from FAILED. By default the pipeline continues, and the skipStagesAfterUnstable option skips later stages such as deployment.",
+          "source": {
+            "title": "Jenkins: Recording tests and artifacts",
+            "url": "https://www.jenkins.io/doc/pipeline/tour/tests-and-artifacts/"
+          }
+        },
+        {
+          "id": "cicd-tools-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "In GitHub Actions, a notify job needs the test job. When tests fail, notify never runs and nobody is alerted. Why does that happen, and how do you fix it?",
+          "modelAnswer": "1. The needs keyword means the listed jobs must complete successfully before this job runs. If a needed job fails or is skipped, its dependents are skipped.\n2. To override that, add an if condition on the notify job using the always function. The job then runs after its dependencies finish, whether they succeeded or not.\n3. In practice, I would also have the notify job check the result of the test job so the message says whether it passed or failed.",
+          "explanation": "Failure of a needed job skips dependent jobs by default. A job-level if condition with always() overrides that.",
+          "source": {
+            "title": "GitHub Docs: Using jobs in a workflow",
+            "url": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs"
+          }
+        },
+        {
+          "id": "cicd-tools-07",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your builds need custom hardware and tools that are only reachable on your private network. Do you use GitHub-hosted or self-hosted runners, and what do you take on?",
+          "modelAnswer": "1. Self-hosted. You can configure custom hardware and install software available on your local network.\n2. You take on maintenance. You update the operating system and all other software, while GitHub updates only the runner application. They are free to use with Actions, but you pay to keep the machines running.\n3. Self-hosted runners do not need a clean instance for each job, so state can linger between jobs. In practice, I would use clean or ephemeral runners and keep untrusted pull request code off them.",
+          "explanation": "Self-hosted runners give more control over hardware, operating system and tools, at the cost of managing and updating the machines yourself.",
+          "source": {
+            "title": "GitHub Docs: Self-hosted runners",
+            "url": "https://docs.github.com/en/actions/concepts/runners/self-hosted-runners"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "cicd-artifacts-versioning",
+      "title": "Artifacts and versioning",
+      "lesson": {
+        "body": "An artifact is a file that a pipeline produces and keeps, such as binaries, logs, test results or coverage output. GitHub Actions provides the upload-artifact and download-artifact actions to share files between jobs and to keep them after the workflow ends. In v4, artifacts are immutable, so a later job uploads its output under a new name. GitLab uses the artifacts keyword with paths. By default, later jobs fetch artifacts from jobs in earlier stages, and the dependencies or needs:artifacts keywords narrow that down. The expire_in keyword sets how long GitLab keeps them, and if it is unset the instance default applies. In Jenkins, the archiveArtifacts step stores files from a run so they can be downloaded.\n\nDo not confuse artifacts with caches. A cache holds reusable inputs such as package manager dependencies, which a job must be able to fetch again if the cache is missing. Artifacts are outputs you need after the run or in another job.\n\nSemantic Versioning writes versions as MAJOR.MINOR.PATCH. Increment MAJOR for backward-incompatible API changes, MINOR for backward-compatible new functionality, and PATCH for backward-compatible bug fixes. Once a version is released, its contents must not be modified, so any fix needs a new version. A pre-release such as 1.0.0-alpha ranks below 1.0.0, and build metadata after a plus sign is ignored when comparing versions.\n\nContainer registries have a similar problem with tags. In Amazon ECR, turning on tag immutability makes a push to an existing tag fail with ImageTagAlreadyExistsException. In practice, include the commit SHA in the tag or in SemVer build metadata so any running artifact can be traced to its source.",
+        "keyPoints": [
+          "Artifacts are outputs kept after a job or run; caches are reusable inputs a job can fetch again.",
+          "GitHub uses upload-artifact and download-artifact, GitLab uses artifacts:paths with expire_in, Jenkins uses archiveArtifacts.",
+          "SemVer: MAJOR for breaking changes, MINOR for compatible features, PATCH for compatible fixes.",
+          "A released version must not be modified; publish a new version instead.",
+          "ECR tag immutability rejects a push to an existing tag."
+        ]
+      },
+      "sources": [
+        {
+          "title": "GitHub Docs: Store and share data with workflow artifacts",
+          "url": "https://docs.github.com/en/actions/tutorials/store-and-share-data"
+        },
+        {
+          "title": "GitHub Docs: Workflow artifacts",
+          "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts"
+        },
+        {
+          "title": "GitLab Docs: Job artifacts",
+          "url": "https://docs.gitlab.com/ci/jobs/job_artifacts/"
+        },
+        {
+          "title": "Jenkins: Recording tests and artifacts",
+          "url": "https://www.jenkins.io/doc/pipeline/tour/tests-and-artifacts/"
+        },
+        {
+          "title": "Semantic Versioning 2.0.0",
+          "url": "https://semver.org/"
+        },
+        {
+          "title": "Amazon ECR: Preventing image tags from being overwritten",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "cicd-art-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A library is at version 2.4.1. You fix a bug without changing the public API. Which version number follows Semantic Versioning?",
+          "options": [
+            "Version 2.4.2",
+            "Version 2.5.0",
+            "Version 3.0.0",
+            "Version 2.4.1+bugfix"
+          ],
+          "answer": 0,
+          "explanation": "A backward-compatible bug fix increments PATCH. Build metadata after a plus sign is ignored for precedence, so 2.4.1+bugfix would not rank as a new version.",
+          "source": {
+            "title": "Semantic Versioning 2.0.0",
+            "url": "https://semver.org/"
+          }
+        },
+        {
+          "id": "cicd-art-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Version 1.4.0 is already published, and you find a mistake in its package. What does Semantic Versioning say about republishing the fixed contents as 1.4.0?",
+          "options": [
+            "It is allowed if no consumer has downloaded the package yet",
+            "It is allowed for PATCH-level changes, because they are backward compatible",
+            "It is allowed if you append build metadata such as +fix, which is ignored for precedence",
+            "It is not allowed, because released contents must not be modified, so publish 1.4.1"
+          ],
+          "answer": 3,
+          "explanation": "The spec says that once a versioned package has been released, the contents of that version must not be modified. Any change must be released as a new version.",
+          "source": {
+            "title": "Semantic Versioning 2.0.0",
+            "url": "https://semver.org/"
+          }
+        },
+        {
+          "id": "cicd-art-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A build job downloads package dependencies on every run, and a later deploy job needs the compiled binary. How should each be stored in GitHub Actions?",
+          "options": [
+            "Upload the dependencies as an artifact and cache the compiled binary, because caches outlive the workflow run",
+            "Cache both the dependencies and the compiled binary, because caches are meant for sharing files between jobs",
+            "Cache the dependencies, which are reusable inputs, and upload the compiled binary as an artifact",
+            "Upload both as artifacts, because caches are not intended to hold package manager files such as dependencies"
+          ],
+          "answer": 2,
+          "explanation": "GitHub says caching suits files that change rarely and are costly to regenerate, such as package dependencies. Artifacts suit outputs you keep after the run or pass between jobs, such as built binaries.",
+          "source": {
+            "title": "GitHub Docs: Workflow artifacts",
+            "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts"
+          }
+        },
+        {
+          "id": "cicd-art-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In GitLab CI, a deploy job should fetch artifacts only from the build job, not from the test job. What do you do?",
+          "options": [
+            "Set expire_in on the test job so its artifacts are gone before deploy runs",
+            "Do nothing, because GitLab only passes artifacts from the immediately preceding job",
+            "Use dependencies or needs:artifacts to list only the build job in the deploy job",
+            "Use artifacts:exclude in the deploy job so the test job's files are ignored"
+          ],
+          "answer": 2,
+          "explanation": "By default later jobs fetch artifacts from all jobs in earlier stages. Using dependencies or needs:artifacts limits the fetch to the jobs you name, and dependencies set to an empty list fetches none.",
+          "source": {
+            "title": "GitLab Docs: Job artifacts",
+            "url": "https://docs.gitlab.com/ci/jobs/job_artifacts/"
+          }
+        },
+        {
+          "id": "cicd-art-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Production nodes pulled different images for the same tag, myapp:latest, after several pushes to Amazon ECR. How do you make deployments reproducible?",
+          "modelAnswer": "1. Turn on tag immutability for the repository. A push to an existing tag then fails with ImageTagAlreadyExistsException.\n2. If a moving tag such as latest is still wanted, ECR lets you list tag names or wildcard patterns as exclusions to immutability.\n3. In practice, I would tag each build with a unique version, such as the commit SHA, and deploy by that tag rather than latest.\n4. In practice, I would pin deployments by image digest for the strongest guarantee.",
+          "explanation": "ECR tag immutability stops a tag from silently pointing at a new image, so a pushed tag cannot be overwritten.",
+          "source": {
+            "title": "Amazon ECR: Preventing image tags from being overwritten",
+            "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html"
+          }
+        },
+        {
+          "id": "cicd-art-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Storage on your GitLab instance keeps growing because every pipeline keeps large build outputs. Which job keyword limits how long the artifacts are kept?",
+          "options": [
+            "The expire_in keyword on the job, which sets how long GitLab keeps the artifacts",
+            "The dependencies keyword, which restricts which earlier jobs a job fetches artifacts from",
+            "The artifacts:exclude keyword, which removes matching files after a set number of days",
+            "The artifacts:when keyword, which deletes artifacts once the pipeline succeeds"
+          ],
+          "answer": 0,
+          "explanation": "The expire_in keyword sets how long GitLab keeps the artifacts listed in artifacts:paths. If it is not set, the instance default artifacts expiration applies. Dependencies only controls which jobs a job fetches artifacts from, and artifacts:when sets upload conditions.",
+          "source": {
+            "title": "GitLab Docs: Job artifacts",
+            "url": "https://docs.gitlab.com/ci/jobs/job_artifacts/"
+          }
+        },
+        {
+          "id": "cicd-art-07",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which Jenkins Pipeline step stores files generated during a run, such as a jar, so you can download them later?",
+          "options": [
+            "The junit step, which stores any build output as downloadable files",
+            "The archiveArtifacts step, with a file pattern for the files to keep",
+            "The post section, which saves build output after every build whatever the result",
+            "The agent directive, which keeps the workspace for every finished build"
+          ],
+          "answer": 1,
+          "explanation": "The archiveArtifacts step takes a file pattern and stores the matching files from the run. The junit step records test results instead.",
+          "source": {
+            "title": "Jenkins: Recording tests and artifacts",
+            "url": "https://www.jenkins.io/doc/pipeline/tour/tests-and-artifacts/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "cicd-deployment-strategies",
+      "title": "Deployment strategies",
+      "lesson": {
+        "body": "A deployment strategy decides how a new version replaces the old one. The AWS deployment overview says the right choice can depend on your desired balance of control, speed, cost and risk tolerance, and that each AWS deployment service supports a number of strategies.\n\nRolling updates replace Pods gradually. In Kubernetes the Deployment default is RollingUpdate, which scales the new ReplicaSet up while scaling the old one down. The maxUnavailable and maxSurge settings both default to 25 percent. The alternative, Recreate, kills all existing Pods before new ones are created.\n\nBlue/green runs two identical environments with different versions. Blue serves production traffic while green is staged. Once green is ready and tested, traffic is redirected to it, and if problems appear you roll back by sending traffic back to blue. After a successful deployment you can decommission blue and stop paying for it. The AWS blue/green whitepaper is marked as historical reference, so treat its details as dated.\n\nCanary releases send a small share of traffic to the new version first. AWS CodeDeploy supports canary, linear and all-at-once traffic shifting for Amazon ECS and AWS Lambda. For example, LambdaCanary10Percent5Minutes shifts 10 percent first and the remaining 90 percent five minutes later, while LambdaLinear10PercentEvery1Minute shifts 10 percent every minute.\n\nFeature flags separate exposure from deployment. AWS AppConfig stores feature flags that enable or disable features, with optional attributes, and supports multi-variant flags that return different values based on request context. In practice, flags let you ship code switched off and turn it on gradually, but finished flags should be removed so they do not pile up as dead branches.",
+        "keyPoints": [
+          "Kubernetes Deployments default to RollingUpdate with maxUnavailable and maxSurge at 25 percent each.",
+          "Recreate kills all existing Pods before creating new ones.",
+          "Blue/green rolls back by sending traffic back to the still-running blue environment.",
+          "Canary sends a small share of traffic first; CodeDeploy offers predefined canary and linear configurations for ECS and Lambda.",
+          "Feature flags in AWS AppConfig enable or disable features and can return per-context values with multi-variant flags."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Overview of Deployment Options: Deployment strategies",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/overview-deployment-options/deployment-strategies.html"
+        },
+        {
+          "title": "Kubernetes Deployments",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+        },
+        {
+          "title": "Blue/Green Deployments on AWS: Introduction (historical reference)",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/introduction.html"
+        },
+        {
+          "title": "AWS CodeDeploy: Working with deployment configurations",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html"
+        },
+        {
+          "title": "AWS AppConfig: Creating a feature flag configuration profile",
+          "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/appconfig-creating-configuration-and-profile-feature-flags.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "cicd-dep-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which deployment strategy does a Kubernetes Deployment use by default?",
+          "options": [
+            "Recreate, which terminates all existing Pods and then creates the new ones from the updated template",
+            "RollingUpdate, which gradually scales down the old ReplicaSet and scales up the new one",
+            "BlueGreen, which runs two full ReplicaSets side by side and then switches the Service selector",
+            "Canary, which creates a small number of new Pods first and waits for manual approval to continue"
+          ],
+          "answer": 1,
+          "explanation": "The strategy type can be Recreate or RollingUpdate, and RollingUpdate is the default. BlueGreen and Canary are not Deployment strategy types.",
+          "source": {
+            "title": "Kubernetes Deployments",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+          }
+        },
+        {
+          "id": "cicd-dep-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "In a blue/green deployment, how do you roll back if the green environment misbehaves?",
+          "options": [
+            "Redeploy the earlier version onto the green environment from scratch and wait for it to finish",
+            "Drain the blue environment and rebuild it from the last known good image",
+            "Route traffic back to the blue environment, which is still running the earlier version",
+            "Restore the blue environment from a snapshot taken before the green deployment began"
+          ],
+          "answer": 2,
+          "explanation": "Blue is the environment serving the current version. If problems are found in green, you revert traffic to blue, which limits impact to the window before detection and the share of traffic sent to green.",
+          "source": {
+            "title": "Blue/Green Deployments on AWS: Introduction (historical reference)",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/introduction.html"
+          }
+        },
+        {
+          "id": "cicd-dep-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What does the predefined CodeDeployDefault.LambdaCanary10Percent5Minutes configuration do?",
+          "options": [
+            "Shifts 10 percent of traffic every five minutes until all traffic is shifted",
+            "Shifts 10 percent of traffic, then holds a five-minute bake window and rolls back unless an operator approves",
+            "Shifts 5 percent of traffic first and the remaining 95 percent ten minutes later",
+            "Shifts 10 percent of traffic first and the remaining 90 percent five minutes later"
+          ],
+          "answer": 3,
+          "explanation": "A canary configuration shifts a first increment, then the remainder after the stated interval. Shifting 10 percent every few minutes describes the linear configurations instead.",
+          "source": {
+            "title": "AWS CodeDeploy: Working with deployment configurations",
+            "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html"
+          }
+        },
+        {
+          "id": "cicd-dep-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Deployment has 10 replicas and uses the default RollingUpdate settings. During a rollout, which range of Pods does Kubernetes allow?",
+          "options": [
+            "At most 13 Pods in total and at least 8 available",
+            "At most 12 Pods in total and at least 8 available",
+            "At most 13 Pods in total and at least 7 available",
+            "At most 15 Pods in total and at least 5 available"
+          ],
+          "answer": 0,
+          "explanation": "Both settings default to 25 percent. The absolute maxSurge is calculated by rounding the percentage up (2.5 becomes 3), and maxUnavailable is calculated by rounding down (2.5 becomes 2). That gives at most 13 Pods and at least 8 available.",
+          "source": {
+            "title": "Kubernetes Deployments",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+          }
+        },
+        {
+          "id": "cicd-dep-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A team wants a feature flag that returns different values for different users, based on context the application sends with each request. Which AWS AppConfig capability fits?",
+          "options": [
+            "Flag attributes with enum constraints, which restrict the values a flag is allowed to carry",
+            "Multi-variant feature flags, where AppConfig evaluates request context against user-defined rules",
+            "Free-form configuration profiles, which AppConfig evaluates per user and returns as separate documents",
+            "Bake time, which monitors CloudWatch alarms for a period after a deployment has finished"
+          ],
+          "answer": 1,
+          "explanation": "Multi-variant flags let you define a set of possible values. The application supplies context with the request, and AppConfig evaluates it against the rules to return the matching value. Enum constraints only limit which attribute values can be deployed.",
+          "source": {
+            "title": "AWS AppConfig: Creating a feature flag configuration profile",
+            "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/appconfig-creating-configuration-and-profile-feature-flags.html"
+          }
+        },
+        {
+          "id": "cicd-dep-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Product wants releases of a stateless web tier on AWS with near-zero downtime and a fast way back if the new version misbehaves. Compared with in-place upgrades, which approach would you propose, and what trade-offs would you call out?",
+          "modelAnswer": "Propose blue/green. 1) Stage a green environment on new resources, running the new version beside blue. 2) Validate green with test traffic or a small fraction of production traffic, which the whitepaper calls canary analysis. 3) Redirect production traffic to green. 4) Roll back by sending traffic back to blue, so impact is limited to the detection window and the share of traffic on green. 5) Decommission blue after success to stop paying for it. Trade-off: you run two environments during the deployment. In practice, database changes must work with both versions, because the data tier is shared.",
+          "explanation": "The whitepaper describes blue/green as two identical environments with traffic shifted between them, validation before or during the shift, rollback by reverting traffic, and cost benefits from decommissioning blue. The shared data tier point is practitioner advice rather than a claim of this page.",
+          "source": {
+            "title": "Blue/Green Deployments on AWS: Introduction (historical reference)",
+            "url": "https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/introduction.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "cicd-rollbacks",
+      "title": "Rollbacks",
+      "lesson": {
+        "body": "A rollback returns a service to a known good version after a bad release. How it works depends on the platform, and each platform has limits worth knowing.\n\nKubernetes keeps rollout history for a Deployment by default, so you can roll back at any time. The command kubectl rollout undo deployment/NAME returns to the previous revision, and the --to-revision flag picks a specific one. Only the Pod template is rolled back. A revision is created only when the Pod template changes, so scaling the Deployment does not create one. The revisionHistoryLimit field defaults to 10 old ReplicaSets, and setting it to 0 removes the history, so the Deployment cannot be rolled back. The progressDeadlineSeconds field defaults to 600 and sets how long the system waits before reporting that a Deployment has failed progressing.\n\nAWS CodeDeploy rolls back by redeploying a previously deployed revision as a new deployment with a new deployment ID. It can do this automatically when a deployment fails or when a monitoring threshold you specify is met, deploying the last known good revision. Without automatic rollback you create a new deployment from an earlier revision. CodeDeploy does not try to revert actions taken by your lifecycle scripts, so scripts that create files may need to clean up after themselves.\n\nAmazon ECS has a deployment circuit breaker for rolling updates. With its rollback option on, a failed deployment is rolled back to the most recent deployment in the COMPLETED state. If no such deployment exists, the circuit breaker cannot roll back or launch tasks.\n\nIn practice, rolling back code is easy and rolling back data is not, so database changes should stay compatible with both the old and the new version.",
+        "keyPoints": [
+          "Kubernetes: kubectl rollout undo reverts the Pod template; scaling does not create a revision.",
+          "Kubernetes keeps 10 old ReplicaSets by default; revisionHistoryLimit 0 means no rollback.",
+          "CodeDeploy rollback is a new deployment of a previous revision, with a new deployment ID.",
+          "CodeDeploy does not revert side effects of lifecycle scripts.",
+          "The ECS circuit breaker rolls back to the most recent COMPLETED deployment and stalls if none exists."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Kubernetes Deployments",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+        },
+        {
+          "title": "AWS CodeDeploy: Redeploy and roll back a deployment",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html"
+        },
+        {
+          "title": "Amazon ECS: How the deployment circuit breaker detects failures",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "cicd-rb-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which command rolls a Kubernetes Deployment back to its previous revision?",
+          "options": [
+            "The rollout undo subcommand of kubectl, for example kubectl rollout undo deployment/web",
+            "The rollout restart subcommand of kubectl, for example kubectl rollout restart deployment/web",
+            "The rollout pause subcommand of kubectl, for example kubectl rollout pause deployment/web",
+            "The scale subcommand of kubectl, run with zero replicas and then back to the old count"
+          ],
+          "answer": 0,
+          "explanation": "Rollout undo returns the Deployment to the previous revision, and the to-revision flag selects a specific one. Pause is for holding rollouts so several changes can be applied without triggering a rollout each time.",
+          "source": {
+            "title": "Kubernetes Deployments",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+          }
+        },
+        {
+          "id": "cicd-rb-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Deployment has revisionHistoryLimit set to 0. What is the effect?",
+          "options": [
+            "Kubernetes keeps an unlimited number of old ReplicaSets for rollback",
+            "Rollbacks still work, but only to the immediately previous revision",
+            "All old ReplicaSets are cleaned up, so the Deployment cannot be rolled back",
+            "Rollouts are disabled until the value is raised above zero"
+          ],
+          "answer": 2,
+          "explanation": "The field is the number of old ReplicaSets retained to allow rollback, and it defaults to 10. Setting it to 0 cleans up all history, so there is nothing to roll back to.",
+          "source": {
+            "title": "Kubernetes Deployments",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+          }
+        },
+        {
+          "id": "cicd-rb-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What does an AWS CodeDeploy rollback actually do?",
+          "options": [
+            "It restores the earlier deployment in place and keeps the original deployment ID",
+            "It reverts every file and script side effect from the failed deployment to the prior state",
+            "It stops the failed deployment and leaves the previous revision running untouched on the instances",
+            "It redeploys a previously deployed revision as a new deployment with a new deployment ID"
+          ],
+          "answer": 3,
+          "explanation": "CodeDeploy rolls back by redeploying a previous revision, so a rollback is technically a new deployment. It does not try to revert actions taken by lifecycle scripts in earlier deployments.",
+          "source": {
+            "title": "AWS CodeDeploy: Redeploy and roll back a deployment",
+            "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html"
+          }
+        },
+        {
+          "id": "cicd-rb-04",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "An Amazon ECS service has the deployment circuit breaker enabled with rollback. Deployment 1 is COMPLETED. Deployment 2 fails and rolls back to deployment 1, which is back in progress. Deployment 3 is then started before deployment 1 completes. What happens?",
+          "options": [
+            "Deployment 3 rolls back to deployment 2 because that was the last one that ran",
+            "Deployment 3 cannot roll back or launch tasks, because no deployment is in the COMPLETED state",
+            "Deployment 3 launches its tasks normally, and the circuit breaker is skipped until deployment 1 completes",
+            "Deployment 3 replaces deployment 1 immediately and the circuit breaker is reset to its defaults"
+          ],
+          "answer": 1,
+          "explanation": "A rollback moves the target deployment from COMPLETED to IN_PROGRESS, and it is not eligible for another rollback until it is COMPLETED again. With no COMPLETED deployment, the circuit breaker does not launch new tasks and the deployment stalls.",
+          "source": {
+            "title": "Amazon ECS: How the deployment circuit breaker detects failures",
+            "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+          }
+        },
+        {
+          "id": "cicd-rb-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A CodeDeploy deployment to EC2 instances failed and automatic rollback ran, yet the application is still broken: files you expected to survive are missing and a script-generated file is stale. How do you explain this and what do you do?",
+          "modelAnswer": "1) A rollback is a new deployment of the last known good revision, not a restore of the old state. 2) Before it runs, CodeDeploy removes the files the last successful deployment installed, using the cleanup file. 3) It does not revert side effects of lifecycle scripts, so files a script created stay as they were, and old versions can survive. 4) If the failed deployment used the overwrite option, files you wanted retained may already have been deleted, so the rollback cannot retain them. 5) Fix: restore the missing files or build a new revision, and make scripts delete and recreate their own files. Review the content option for future deployments.",
+          "explanation": "The rollback page explains that redeployments remove only files listed in the cleanup file, do not reconcile script actions, and that an overwrite option on a failed deployment can leave files unrecoverable for the rollback deployment.",
+          "source": {
+            "title": "AWS CodeDeploy: Redeploy and roll back a deployment",
+            "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html"
+          }
+        },
+        {
+          "id": "cicd-rb-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "You pushed a new image tag to a Kubernetes Deployment and the new Pods fail their checks. Walk through how you roll back and what to check afterwards.",
+          "modelAnswer": "1) Check the rollout state and revisions with kubectl rollout status and kubectl rollout history for the Deployment. 2) Run kubectl rollout undo deployment/NAME, adding --to-revision if the previous one is also bad. 3) Confirm the Pods become healthy. 4) Remember only the Pod template is rolled back: changes to replica count are not part of a revision, because scaling does not create one. 5) Confirm revisionHistoryLimit has not been set to 0, otherwise there is nothing to undo to. 6) Fix forward in the manifest in Git so the cluster and the repository agree.",
+          "explanation": "The Deployments page documents rollout history, undo with to-revision, that only the Pod template is rolled back, that scaling does not create a revision, and that revisionHistoryLimit controls retained history. The Git step is practitioner advice.",
+          "source": {
+            "title": "Kubernetes Deployments",
+            "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "cicd-oidc",
+      "title": "OIDC instead of stored keys",
+      "lesson": {
+        "body": "Storing cloud keys as CI secrets means duplicating cloud credentials as long-lived GitHub secrets. OpenID Connect (OIDC) removes the stored key. A GitHub Actions workflow gets a short-lived token directly from the cloud provider instead.\n\nYou configure a trust relationship in the cloud provider that lets specific workflows request access for a defined role. For each job run, GitHub's OIDC provider generates a JSON web token that is unique to that job. The workflow presents it to the cloud provider, which validates the claims and returns a short-lived access token that lasts for the job. GitHub lists three benefits: no duplicated cloud credentials, finer access control through the provider's own tools, and automatic rotation because tokens are valid only for a single job.\n\nFor AWS, you add GitHub as an identity provider in IAM with the URL https://token.actions.githubusercontent.com and the audience sts.amazonaws.com. You then create a role whose trust policy has conditions on the aud and sub claims. The sub claim restricts which workflows can assume the role, for example by branch or environment. GitHub says you must define at least one condition so untrusted repositories cannot request tokens, and a wildcard such as repo:octo-org/octo-repo:* matches any branch, pull request merge branch or environment in that repository.\n\nThe workflow needs the permission id-token: write, which does not let it write to any resources, plus contents: read for checkout. The aws-actions/configure-aws-credentials action takes role-to-assume and aws-region and exchanges the token.\n\nAzure uses the same pattern. A Microsoft Entra application has federated credentials that trust GitHub, and the azure/login action uses a client ID, tenant ID and subscription ID. Workflows access Azure without storing long-lived Azure credentials as GitHub secrets.",
+        "keyPoints": [
+          "OIDC gives each job a short-lived token, so no long-lived cloud key is stored in GitHub.",
+          "AWS setup: IAM identity provider for token.actions.githubusercontent.com with audience sts.amazonaws.com, plus a role with trust conditions on aud and sub.",
+          "The sub claim narrows trust to a branch or environment; a wildcard on the repository matches every branch and environment.",
+          "The workflow needs id-token: write (and contents: read for checkout) and uses configure-aws-credentials with role-to-assume.",
+          "Azure equivalent: a Microsoft Entra application with federated credentials and the azure/login action, without storing long-lived Azure credentials in GitHub."
+        ]
+      },
+      "sources": [
+        {
+          "title": "GitHub Docs: OpenID Connect",
+          "url": "https://docs.github.com/en/actions/concepts/security/openid-connect"
+        },
+        {
+          "title": "GitHub Docs: Configuring OpenID Connect in Amazon Web Services",
+          "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+        },
+        {
+          "title": "GitHub Docs: Configuring OpenID Connect in Azure",
+          "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-azure"
+        }
+      ],
+      "questions": [
+        {
+          "id": "cicd-oidc-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What is the main security benefit of using OIDC from GitHub Actions to a cloud provider instead of storing cloud keys as repository secrets?",
+          "options": [
+            "GitHub encrypts the stored cloud key with a per-job key, so a leaked secret expires when the job ends",
+            "The cloud provider stores the repository secrets itself and rotates them on a fixed monthly schedule",
+            "The workflow receives a short-lived token for the job, so no long-lived cloud credential has to be stored",
+            "The runner stays connected to the cloud provider between jobs, so workflows never need to authenticate again"
+          ],
+          "answer": 2,
+          "explanation": "With OIDC you configure trust in the cloud provider rather than storing long-lived credentials as GitHub secrets, and the tokens are valid only for a single job, which gives automatic rotation.",
+          "source": {
+            "title": "GitHub Docs: OpenID Connect",
+            "url": "https://docs.github.com/en/actions/concepts/security/openid-connect"
+          }
+        },
+        {
+          "id": "cicd-oidc-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which workflow permission must be set so a GitHub Actions job can request an OIDC token for AWS?",
+          "options": [
+            "The contents permission set to write, which lets the job mint tokens and also push commits to the repository",
+            "The actions permission set to write, which lets the job exchange tokens with external identity providers",
+            "The id-token permission set to none, because the cloud provider issues the token without the workflow requesting it",
+            "The id-token permission set to write, which lets the job request a token without write access to resources"
+          ],
+          "answer": 3,
+          "explanation": "The id-token write permission lets the workflow request the OIDC token. GitHub notes it does not give the workflow permission to modify any resources. The contents read permission is a separate need, for checkout.",
+          "source": {
+            "title": "GitHub Docs: Configuring OpenID Connect in Amazon Web Services",
+            "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+          }
+        },
+        {
+          "id": "cicd-oidc-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In the IAM trust policy for a role assumed from GitHub Actions, which claim is used to restrict which repository, branch or environment can assume the role?",
+          "options": [
+            "The sub claim, for example a value that names the repository and a branch",
+            "The aud claim, which carries the repository and branch that requested the token",
+            "The iss claim, which carries the workflow file path and the commit that ran",
+            "The role session name set in the workflow, which AWS matches against the branch name"
+          ],
+          "answer": 0,
+          "explanation": "The aud claim is set to sts.amazonaws.com when using the official action, while the sub claim restricts which workflows can assume the role, for example by branch or environment.",
+          "source": {
+            "title": "GitHub Docs: Configuring OpenID Connect in Amazon Web Services",
+            "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+          }
+        },
+        {
+          "id": "cicd-oidc-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A trust policy uses StringLike on the sub claim with the value repo:octo-org/octo-repo:*. Which workflows can assume the role?",
+          "options": [
+            "Only workflows running on the main branch of octo-repo",
+            "Workflows on any branch, pull request merge branch or environment in octo-repo",
+            "Workflows in any repository of the octo-org organization",
+            "Only workflows that run with a named environment and its protection rules"
+          ],
+          "answer": 1,
+          "explanation": "The wildcard matches any branch, pull request merge branch or environment in that one repository. A narrower sub value, such as a branch or an environment, limits trust more tightly.",
+          "source": {
+            "title": "GitHub Docs: Configuring OpenID Connect in Amazon Web Services",
+            "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+          }
+        },
+        {
+          "id": "cicd-oidc-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A production deploy workflow uses an IAM user's access key stored in GitHub secrets. Security asks you to remove it. How do you migrate to OIDC, and how do you keep production safe?",
+          "modelAnswer": "1) In IAM, add an identity provider for https://token.actions.githubusercontent.com with audience sts.amazonaws.com. 2) Create a role with a trust policy that has conditions on aud and a narrow sub, for example the production environment. A wildcard such as repo:ORG/REPO:* matches any branch, pull request merge branch or environment in the repository. 3) In the workflow, set id-token: write and contents: read, then use aws-actions/configure-aws-credentials with role-to-assume and aws-region. 4) Add protection rules to the environment, such as branch restrictions. 5) In practice, avoid a bare repository wildcard, give the role least-privilege permissions, run the OIDC deploy once to confirm it works, then delete the old access key and its secret.",
+          "explanation": "The AWS guide covers the provider URL and audience, trust conditions on aud and sub, the workflow permissions, the credentials action, and the advice to add protection rules when using environments. Least privilege and key deletion are practitioner steps.",
+          "source": {
+            "title": "GitHub Docs: Configuring OpenID Connect in Amazon Web Services",
+            "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+          }
+        },
+        {
+          "id": "cicd-oidc-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "How does GitHub Actions OIDC establish trust with Azure, as the counterpart of an AWS IAM role?",
+          "options": [
+            "A client secret stored as a GitHub secret, which Azure rotates automatically for every job",
+            "A storage account key placed in the workflow environment and exchanged for a token",
+            "Federated credentials on a Microsoft Entra application, used by the azure/login action",
+            "A managed identity attached directly to the GitHub-hosted runner virtual machine"
+          ],
+          "answer": 2,
+          "explanation": "You create a Microsoft Entra application and service principal, add federated credentials that define the trust with GitHub's OIDC provider, and store the client ID, tenant ID and subscription ID. The azure/login action exchanges the GitHub token for an Azure access token, without storing long-lived Azure credentials as GitHub secrets.",
+          "source": {
+            "title": "GitHub Docs: Configuring OpenID Connect in Azure",
+            "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-azure"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}

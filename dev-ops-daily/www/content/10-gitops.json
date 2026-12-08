@@ -1,0 +1,24 @@
+{
+  "id": "gitops",
+  "title": "GitOps and release",
+  "tier": "advanced",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "gitops-argo-cd-and-flux-app-of-apps",
+      "title": "Argo CD and Flux, app-of-apps"
+    },
+    {
+      "id": "gitops-progressive-delivery-with-argo-rollouts",
+      "title": "Progressive delivery with Argo Rollouts"
+    },
+    {
+      "id": "gitops-environment-promotion",
+      "title": "Environment promotion"
+    },
+    {
+      "id": "gitops-secrets-in-gitops-sops-sealed-secrets-ex",
+      "title": "Secrets in GitOps: SOPS, Sealed Secrets, External Secrets"
+    }
+  ]
+}

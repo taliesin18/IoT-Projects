@@ -1,0 +1,852 @@
+{
+  "id": "scripting",
+  "title": "Scripting and code",
+  "tier": "foundations",
+  "subtopics": [
+    {
+      "id": "script-bash",
+      "title": "Robust Bash",
+      "lesson": {
+        "body": "Bash keeps running after a command fails unless you tell it otherwise. The set builtin changes that.\n\nWith set -e (errexit) the shell exits when a pipeline, list or compound command returns non-zero. There are exceptions: a command in the test of an if statement, a command in a while or until condition, any command in an && or || list except the last one, any command in a pipeline except the last one, and a pipeline negated with !. So errexit is a safety net, not a replacement for checking commands that matter.\n\nWith set -u, expanding an unset variable is an error and a non-interactive shell exits. For defaults and guards use parameter expansion. ${name:-word} substitutes word when name is unset or empty, and ${name:?message} prints the message and stops the script. Without the colon, only unset is tested.\n\nBy default a pipeline returns the status of its last command, so an earlier failure is hidden. With set -o pipefail the pipeline returns the status of the rightmost command that failed.\n\nQuote your expansions. \"$@\" expands to each positional parameter as a separate word, which keeps arguments that contain spaces intact. \"$*\" joins them into a single word.\n\nFor cleanup, trap runs an action when a signal or pseudo-signal occurs. A trap on EXIT runs when the shell exits, which suits removing temporary files. A trap on ERR fires under the same conditions as errexit, but functions, command substitutions and subshells do not inherit it unless set -E is on. Use set -x to print each command, after expansion, to standard error while debugging.",
+        "keyPoints": [
+          "Errexit (set -e) skips if tests, while and until conditions, non-final commands in && or || lists, non-final pipeline commands and negated pipelines.",
+          "Set -u makes an unset variable expansion an error; ${name:?message} stops with a message when name is unset or empty.",
+          "Without pipefail a pipeline returns only its last command's status; with it, the rightmost non-zero status.",
+          "Use \"$@\" to pass arguments on as separate words; \"$*\" makes one word.",
+          "Trap on EXIT for cleanup; trap on ERR needs set -E to reach functions and subshells.",
+          "Set -x traces expanded commands to standard error."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bash Reference Manual: The Set Builtin",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+        },
+        {
+          "title": "Bash Reference Manual: Bourne Shell Builtins (trap)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html"
+        },
+        {
+          "title": "Bash Reference Manual: Shell Parameter Expansion",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html"
+        },
+        {
+          "title": "Bash Reference Manual: Special Parameters",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "scr-bash-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does set -u do in a Bash script?",
+          "options": [
+            "It makes every variable read-only after its first assignment in the script.",
+            "It exits the script as soon as any command returns a non-zero exit status.",
+            "Expanding an unset variable is an error, so a non-interactive shell exits.",
+            "It unsets every variable the script exported to child processes at exit."
+          ],
+          "answer": 2,
+          "explanation": "With nounset, expanding an unset variable or parameter is an error, and a non-interactive shell exits. Exiting on a failed command is errexit (set -e), a different option. The special parameters @ and * are not affected.",
+          "source": {
+            "title": "Bash Reference Manual: The Set Builtin",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+          }
+        },
+        {
+          "id": "scr-bash-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "With set -o pipefail enabled, what exit status does the pipeline 'false | true' return?",
+          "options": [
+            "0, because the last command succeeded.",
+            "1, the status of the rightmost command that failed.",
+            "Always 1, because pipefail forces any pipeline to fail.",
+            "The status of the first command only, whether or not later commands fail."
+          ],
+          "answer": 1,
+          "explanation": "With pipefail, a pipeline returns the status of the rightmost command that exited non-zero, or zero if all succeeded. Here false exits 1, so the pipeline returns 1. Without pipefail the result would be 0, the status of the last command.",
+          "source": {
+            "title": "Bash Reference Manual: The Set Builtin",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+          }
+        },
+        {
+          "id": "scr-bash-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Under set -e, in which of these situations does a failing command NOT cause the shell to exit?",
+          "options": [
+            "A simple command on its own line, such as cp a.txt b.txt.",
+            "The last command of a pipeline.",
+            "The command that follows the final || in a list.",
+            "A command used as the test of an if statement."
+          ],
+          "answer": 3,
+          "explanation": "Errexit is ignored for the test of an if statement, while and until conditions, any command in an && or || list except the one after the final operator, any pipeline command except the last, and pipelines negated with !. The last pipeline command and the command after the final || are not exempt.",
+          "source": {
+            "title": "Bash Reference Manual: The Set Builtin",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+          }
+        },
+        {
+          "id": "scr-bash-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A script must stop with a clear message if DB_HOST is unset or empty. Which expansion does that?",
+          "options": [
+            "${DB_HOST:?DB_HOST must be set}",
+            "${DB_HOST:-DB_HOST must be set}",
+            "${DB_HOST:+DB_HOST must be set}",
+            "${DB_HOST-DB_HOST must be set}"
+          ],
+          "answer": 0,
+          "explanation": "The :? form writes the word to standard error and a non-interactive shell exits with a non-zero status when the variable is unset or null. The :- form substitutes the word and carries on. The :+ form substitutes the word only when the variable is set and non-null, so an empty value yields nothing. The last option, without the colon, substitutes the word only when the variable is unset, so the script carries on and an empty value passes through unchanged.",
+          "source": {
+            "title": "Bash Reference Manual: Shell Parameter Expansion",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html"
+          }
+        },
+        {
+          "id": "scr-bash-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A script sets trap 'echo failed' ERR, but a failing command inside a function never fires the trap. Which option makes the ERR trap inherited by functions, command substitutions and subshell commands?",
+          "options": [
+            "set -u",
+            "set -E",
+            "set -x",
+            "set -o pipefail"
+          ],
+          "answer": 1,
+          "explanation": "Set -E (errtrace) makes the ERR trap inherited by shell functions, command substitutions and commands run in a subshell environment. Without it the trap is normally not inherited in those cases.",
+          "source": {
+            "title": "Bash Reference Manual: The Set Builtin",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+          }
+        },
+        {
+          "id": "scr-bash-06",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A script is run as: ./s.sh 'a b' c. What does \"$@\" (in double quotes) expand to?",
+          "options": [
+            "One word: a b c.",
+            "Three words: a, b and c.",
+            "Two words: 'a b' and c.",
+            "Nothing, because $@ works only inside functions."
+          ],
+          "answer": 2,
+          "explanation": "In double quotes, $@ expands each positional parameter to a separate word, like \"$1\" \"$2\". The first argument keeps its space. \"$*\" would instead produce a single word with the parameters joined by the first character of IFS.",
+          "source": {
+            "title": "Bash Reference Manual: Special Parameters",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html"
+          }
+        },
+        {
+          "id": "scr-bash-07",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A script creates a temporary directory and must remove it whether the script ends normally or stops on an error. Which is the right mechanism?",
+          "options": [
+            "A trap on ERR, which runs whenever the script finishes.",
+            "A trap on RETURN, which runs when the script exits.",
+            "A cleanup command as the last line of the script.",
+            "A trap on EXIT, which runs when the shell exits."
+          ],
+          "answer": 3,
+          "explanation": "The EXIT pseudo-signal runs its action when the shell exits, so it covers both normal and error exits. ERR runs only when a command fails. RETURN runs when a function or a sourced script finishes. A last line is skipped if the script exits earlier.",
+          "source": {
+            "title": "Bash Reference Manual: Bourne Shell Builtins (trap)",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html"
+          }
+        },
+        {
+          "id": "scr-bash-08",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A nightly backup script starts with set -e and runs: pg_dump mydb | gzip > backup.sql.gz, then deletes backups older than 7 days and prints 'Backup OK'. After a database outage you find the script reported success but backup.sql.gz was empty. Explain what happened and how you would harden the script.",
+          "modelAnswer": "1) Without pipefail a pipeline returns the status of its last command. Gzip succeeded on empty input, so the pipeline returned 0 and errexit never triggered, even though pg_dump failed. 2) Add set -o pipefail, usually with set -u as well, so the pipeline returns the rightmost non-zero status and errexit stops the script. 3) Write the dump to a temporary file, set a trap on EXIT to remove leftovers, and move the file into place only after the pipeline succeeds. 4) Delete old backups only after the new one is in place. 5) Remember errexit is ignored inside if tests and && or || lists, so check the status of critical steps explicitly there. 6) Test by forcing pg_dump to fail, use set -x to trace, and alert on a non-zero exit status from the job.",
+          "explanation": "Pipeline status is a common source of silent failures. Pipefail fixes the status, and the temp file with a trap and a late delete limits damage if anything else fails.",
+          "source": {
+            "title": "Bash Reference Manual: The Set Builtin",
+            "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "script-python",
+      "title": "Python automation with boto3 and requests",
+      "lesson": {
+        "body": "Automation scripts mostly run commands, call HTTP APIs and call cloud APIs. On AWS the Python SDK is boto3.\n\nThe subprocess.run function is the recommended way to run a command. Pass arguments as a list: the module handles quoting, and with the default shell=False, characters like semicolons reach the program as literal text. With shell=True the quoting is your job, for example with shlex.quote. Add check=True to raise CalledProcessError on a non-zero exit, capture_output=True and text=True to get stdout and stderr as strings, and timeout to kill a hung child, which raises TimeoutExpired.\n\nThe requests library never times out unless you pass timeout, so set it on nearly every call. It limits silence on the socket, not the total download time. Call raise_for_status to turn 4xx and 5xx responses into HTTPError. A successful r.json() does not mean the request succeeded, and it raises an exception for an empty 204 body. Network failures raise ConnectionError, and every exception requests raises inherits from RequestException.\n\nBoto3 reports service errors as botocore.exceptions.ClientError. Branch on error.response['Error']['Code'], as the docs do, and avoid depending on message text. Some operations return partial results, so use get_paginator and iterate the pages. The default standard retry mode already retries throttling with backoff.\n\nThe boto3 docs do not recommend hard coding credentials. Boto3 searches a documented chain, and on EC2 an attached IAM role supplies them with no code changes.\n\nFor JSON, json.loads parses a string and json.load reads a file. The json.dumps function raises TypeError for unsupported types such as datetime unless you supply a default function.",
+        "keyPoints": [
+          "Run commands with subprocess.run and a list of arguments, check=True and a timeout; avoid shell=True with untrusted input.",
+          "Requests has no default timeout, so always pass timeout, and call raise_for_status.",
+          "Catch botocore ClientError and branch on error.response['Error']['Code'].",
+          "Use get_paginator for list calls that return partial results.",
+          "Do not hardcode credentials; use the credential chain, such as an instance role or a profile.",
+          "The json.loads function takes a string and json.load takes a file object."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Python docs: subprocess",
+          "url": "https://docs.python.org/3/library/subprocess.html"
+        },
+        {
+          "title": "Requests documentation: Quickstart",
+          "url": "https://requests.readthedocs.io/en/latest/user/quickstart/"
+        },
+        {
+          "title": "Boto3 documentation: Error handling",
+          "url": "https://docs.aws.amazon.com/boto3/latest/guide/error-handling.html"
+        },
+        {
+          "title": "Boto3 documentation: Paginators",
+          "url": "https://docs.aws.amazon.com/boto3/latest/guide/paginators.html"
+        },
+        {
+          "title": "Boto3 documentation: Retries",
+          "url": "https://docs.aws.amazon.com/boto3/latest/guide/retries.html"
+        },
+        {
+          "title": "Boto3 documentation: Credentials",
+          "url": "https://docs.aws.amazon.com/boto3/latest/guide/credentials.html"
+        },
+        {
+          "title": "Python docs: json",
+          "url": "https://docs.python.org/3/library/json.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "scr-py-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does check=True do in subprocess.run(['tar', 'xf', 'a.tar'], check=True)?",
+          "options": [
+            "It verifies that the tar executable exists before running it.",
+            "It raises CalledProcessError when the command exits non-zero.",
+            "It checks that the output is valid UTF-8 text.",
+            "It re-runs the command once if it fails."
+          ],
+          "answer": 1,
+          "explanation": "When check is true and the exit code is non-zero, subprocess.run raises CalledProcessError, which carries returncode, cmd, stdout and stderr. Without it, you must inspect returncode yourself.",
+          "source": {
+            "title": "Python docs: subprocess",
+            "url": "https://docs.python.org/3/library/subprocess.html"
+          }
+        },
+        {
+          "id": "scr-py-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A script calls requests.get(url) with no timeout argument and the server accepts the connection but never replies. What happens?",
+          "options": [
+            "Requests gives up after 30 seconds by default and raises a Timeout exception.",
+            "Requests raises ConnectionError after about 60 seconds of waiting for a reply.",
+            "It can hang indefinitely, because requests has no default timeout.",
+            "Requests retries three times and then returns None to the caller."
+          ],
+          "answer": 2,
+          "explanation": "If no timeout is specified explicitly, requests do not time out, so the program can hang. The docs say nearly all production code should pass timeout on nearly every request.",
+          "source": {
+            "title": "Requests documentation: Quickstart (Timeouts)",
+            "url": "https://requests.readthedocs.io/en/latest/user/quickstart/"
+          }
+        },
+        {
+          "id": "scr-py-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A boto3 script calls an AWS list operation once and finds some resources missing from the output. Some operations return partial results. What is the idiomatic fix?",
+          "options": [
+            "Use client.get_paginator() for the operation and iterate over its pages.",
+            "Increase the client's retry count in the Config object.",
+            "Set a longer socket timeout on the client.",
+            "Call the operation repeatedly with the same parameters until the output stops changing."
+          ],
+          "answer": 0,
+          "explanation": "Some operations return partial results and need follow-up requests with a marker or token. Paginators run that loop for you, and PaginationConfig can limit items or page size. Retries and timeouts address failures, not truncated results.",
+          "source": {
+            "title": "Boto3 documentation: Paginators",
+            "url": "https://docs.aws.amazon.com/boto3/latest/guide/paginators.html"
+          }
+        },
+        {
+          "id": "scr-py-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "How should a boto3 script reliably branch on a specific AWS service error, such as throttling?",
+          "options": [
+            "Compare str(error) with the exact message text the service returned.",
+            "Catch Exception and inspect the first element of error.args.",
+            "Read error.response['ResponseMetadata']['RetryAttempts'] after the call.",
+            "Catch ClientError and compare error.response['Error']['Code']."
+          ],
+          "answer": 3,
+          "explanation": "Boto3 reports service errors as ClientError, and the docs branch on the error code in the response. As a practice, avoid depending on message text, which is free-form.",
+          "source": {
+            "title": "Boto3 documentation: Error handling",
+            "url": "https://docs.aws.amazon.com/boto3/latest/guide/error-handling.html"
+          }
+        },
+        {
+          "id": "scr-py-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A script calls r.json() and gets a dict back, but the HTTP status was 500. What is true?",
+          "options": [
+            "A 500 response makes r.json() raise HTTPError, so getting a dict means the status was fine.",
+            "The dict is always empty when the server fails, so an empty result signals the error.",
+            "Decoding says nothing about success, so check the status or call raise_for_status.",
+            "Requests converts every 5xx response into an exception without being asked to."
+          ],
+          "answer": 2,
+          "explanation": "The docs note that a successful r.json() does not indicate a successful response, because servers may return a JSON error body with a 500. Use raise_for_status or check status_code explicitly.",
+          "source": {
+            "title": "Requests documentation: Quickstart (JSON Response Content)",
+            "url": "https://requests.readthedocs.io/en/latest/user/quickstart/"
+          }
+        },
+        {
+          "id": "scr-py-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A script runs subprocess.run(f'grep {pattern} app.log', shell=True) where pattern comes from user input. What is the best fix?",
+          "options": [
+            "Wrap the pattern in double quotes inside the f-string.",
+            "Pass a list, ['grep', pattern, 'app.log'], with the default shell=False.",
+            "Keep shell=True and add capture_output=True so errors are hidden.",
+            "Keep shell=True and add check=True."
+          ],
+          "answer": 1,
+          "explanation": "With shell=False and a list, the module does not invoke a shell, so metacharacters in the pattern are passed to grep as literal text. With shell=True you must quote untrusted parts yourself, for example with shlex.quote, and the docs call the list form generally preferred. Check and capture_output do nothing about injection.",
+          "source": {
+            "title": "Python docs: subprocess",
+            "url": "https://docs.python.org/3/library/subprocess.html"
+          }
+        },
+        {
+          "id": "scr-py-07",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A client is created with Config(retries={'max_attempts': 3, 'mode': 'standard'}). At most how many requests can one API call send?",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "answer": 3,
+          "explanation": "In a Config object, max_attempts counts retries only, so 1 initial request plus 3 retries gives 4. In the config file or the AWS_MAX_ATTEMPTS variable the same number counts total requests. The docs recommend total_max_attempts in Config objects to avoid this confusion.",
+          "source": {
+            "title": "Boto3 documentation: Retries",
+            "url": "https://docs.aws.amazon.com/boto3/latest/guide/retries.html"
+          }
+        },
+        {
+          "id": "scr-py-08",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Python job running on an EC2 instance has access keys hardcoded in its source. What should replace them?",
+          "options": [
+            "Attach an IAM role to the instance and create the client with no keys.",
+            "Move the keys into a constant in a separate configuration module in the repository.",
+            "Pass the keys as literal strings to boto3.client() in the script source.",
+            "Commit the keys to a private repository so that only the team can read them."
+          ],
+          "answer": 0,
+          "explanation": "The boto3 docs do not recommend hard coding credentials and describe IAM roles on EC2. If no earlier provider supplies credentials, boto3 loads them from the instance metadata service, with no boto3-specific configuration, so no secret has to be stored with the application. The other options keep long-lived keys in source code or in the repository.",
+          "source": {
+            "title": "Boto3 documentation: Credentials",
+            "url": "https://docs.aws.amazon.com/boto3/latest/guide/credentials.html"
+          }
+        },
+        {
+          "id": "scr-py-09",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A nightly cron job calls an internal REST API with requests, parses the JSON reply and then runs a deployment tool with subprocess. Last night it hung for six hours and the next job overlapped it. What do you change?",
+          "modelAnswer": "1) Add a timeout to every requests call. Without one requests never times out, and the hang is most likely a stalled server. Remember the timeout limits silence on the socket, not the total transfer time. 2) Call raise_for_status after each request, and do not treat a decoded r.json() as proof of success. 3) Catch requests.exceptions.RequestException (the base of Timeout, ConnectionError and HTTPError) at the top level, log it and exit non-zero so the scheduler or monitoring sees the failure. Add a small bounded retry only for idempotent calls. 4) Run the deployment tool with subprocess.run using a list of arguments, check=True and a timeout, so a hung child is killed and TimeoutExpired is raised. 5) Stop overlap with a lock or the scheduler's no-overlap setting, and alert when the job runs longer than expected.",
+          "explanation": "Missing timeouts are the classic cause of hung automation. The fix is to bound every blocking call, raise on failure and make the failure visible.",
+          "source": {
+            "title": "Requests documentation: Quickstart (Timeouts and Errors)",
+            "url": "https://requests.readthedocs.io/en/latest/user/quickstart/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "script-go",
+      "title": "Reading Go",
+      "lesson": {
+        "body": "Reading Go mostly means recognizing a few idioms.\n\nErrors are ordinary values. By convention a function returns its result and an error, where error is a small built-in interface with one Error method. Callers check if err != nil and return early, so the success path stays unindented. Effective Go calls discarding an error value terrible practice. The fmt.Errorf function with the %w verb wraps an error so errors.Is and errors.As can find the original in the chain. The %v verb keeps only the text, and a plain == comparison sees only the outermost error.\n\nInterfaces are satisfied implicitly: a type implements an interface just by having its methods, with no declaration. A method with a pointer receiver belongs to the method set of the pointer type, not the value type. An interface holding a typed nil pointer is not itself nil.\n\nThe defer statement schedules a call to run when the surrounding function returns, in last-in first-out order. Its arguments are evaluated when the defer statement executes, not when the call runs. The usual use is defer f.Close() right after opening a file, or unlocking a mutex.\n\nThe go statement starts a goroutine, and the caller does not wait for it. Channels pass values between goroutines. A send on an unbuffered channel waits for a receiver, and a buffered channel blocks senders only when full. After close, receivers drain buffered values and then get zero values, and sending on a closed channel panics. A sync.WaitGroup waits for a set of goroutines: call Add before starting each one, Done when it finishes, and Wait to block until all are done.",
+        "keyPoints": [
+          "Functions return (result, error); callers check if err != nil and return early.",
+          "Wrap with fmt.Errorf and %w, then match with errors.Is or errors.As; %v loses the original error.",
+          "Interfaces are implemented implicitly; pointer-receiver methods are in the pointer type's method set only.",
+          "Defer runs last-in first-out when the function returns, with arguments evaluated at the defer statement.",
+          "The go statement does not wait; use a WaitGroup or channels to coordinate.",
+          "Receiving from a closed channel returns zero values; sending on one panics."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Effective Go",
+          "url": "https://go.dev/doc/effective_go"
+        },
+        {
+          "title": "Working with Errors in Go 1.13",
+          "url": "https://go.dev/blog/go1.13-errors"
+        },
+        {
+          "title": "The Go Programming Language Specification",
+          "url": "https://go.dev/ref/spec"
+        },
+        {
+          "title": "Go package sync: WaitGroup",
+          "url": "https://pkg.go.dev/sync#WaitGroup"
+        },
+        {
+          "title": "Go blog: Fixing For Loops in Go 1.22",
+          "url": "https://go.dev/blog/loopvar-preview"
+        }
+      ],
+      "questions": [
+        {
+          "id": "scr-go-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does the signature func Load(path string) (Config, error) tell you about how callers should use it?",
+          "options": [
+            "It returns a result plus an error that callers are expected to check.",
+            "It throws an exception on failure that the caller catches with try and catch.",
+            "It returns two Config values, a primary one and a backup one.",
+            "It panics on failure, so callers do not need to check anything at all."
+          ],
+          "answer": 0,
+          "explanation": "Go functions conventionally return the result plus an error value, and callers handle failure by checking the error and returning early. Effective Go says to always check error returns, and that panic is reserved for unrecoverable situations.",
+          "source": {
+            "title": "Effective Go (Errors)",
+            "url": "https://go.dev/doc/effective_go"
+          }
+        },
+        {
+          "id": "scr-go-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does this loop print? for i := 0; i <= 3; i++ { defer fmt.Println(i) }",
+          "options": [
+            "0, 1, 2, 3 on separate lines.",
+            "Only 3, because each defer replaces the previous one.",
+            "Only 0, because the first defer wins.",
+            "3, 2, 1, 0 on separate lines."
+          ],
+          "answer": 3,
+          "explanation": "Deferred calls run in last-in first-out order when the surrounding function returns, so the output is 3, 2, 1, 0 on separate lines. Each defer statement is kept, and it evaluates its arguments when it executes, so each call keeps its own value of i.",
+          "source": {
+            "title": "The Go Programming Language Specification (Defer statements)",
+            "url": "https://go.dev/ref/spec"
+          }
+        },
+        {
+          "id": "scr-go-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "What does this function print? func f() { x := 1; defer fmt.Println(x); x = 2 }",
+          "options": [
+            "2",
+            "1",
+            "A compile error, because x changes after the defer statement.",
+            "Nothing, because the deferred call is cancelled when x changes."
+          ],
+          "answer": 1,
+          "explanation": "The function value and parameters of a deferred call are evaluated and saved when the defer statement executes, not when the call runs. So Println receives 1 even though x is 2 by the time f returns.",
+          "source": {
+            "title": "The Go Programming Language Specification (Defer statements)",
+            "url": "https://go.dev/ref/spec"
+          }
+        },
+        {
+          "id": "scr-go-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A function returns fmt.Errorf(\"load: %v\", ErrNotFound). The caller runs errors.Is(err, ErrNotFound). What is the result?",
+          "options": [
+            "True, because the message text contains the sentinel's text.",
+            "True, because errors.Is compares error strings.",
+            "False, because %v does not wrap the original error.",
+            "True, because errors.Is unwraps any error created by fmt.Errorf."
+          ],
+          "answer": 2,
+          "explanation": "Only the %w verb produces an error that wraps the original, so errors.Is and errors.As can find it in the chain. With %v the original error is lost. Wrapping with %w also makes the wrapped error part of your API, so use %v when the cause is an implementation detail.",
+          "source": {
+            "title": "Working with Errors in Go 1.13",
+            "url": "https://go.dev/blog/go1.13-errors"
+          }
+        },
+        {
+          "id": "scr-go-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A Server type has the method func (s *Server) Start(). An interface Starter requires Start(). What happens with var st Starter = Server{}?",
+          "options": [
+            "A compile error: the method set of Server lacks pointer-receiver methods.",
+            "It compiles, because Go automatically takes the address of the value when needed.",
+            "It compiles, but calling Start panics at run time with a nil pointer.",
+            "A compile error, because Server must first declare that it implements Starter."
+          ],
+          "answer": 0,
+          "explanation": "The method set of a defined type T contains methods with receiver T. The method set of *T also contains pointer-receiver methods. So &Server{} satisfies Starter but Server{} does not. Go has no implements declaration; satisfaction is implicit.",
+          "source": {
+            "title": "The Go Programming Language Specification (Method sets)",
+            "url": "https://go.dev/ref/spec"
+          }
+        },
+        {
+          "id": "scr-go-06",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A worker goroutine reads from a channel in a loop. The producer closes the channel after sending its last value. What does a receive return once all buffered values have been received?",
+          "options": [
+            "It blocks until another goroutine sends a value or the program exits.",
+            "The zero value at once, with ok false in the two-value form.",
+            "A run-time panic, because receiving from a closed channel is not allowed.",
+            "The last value that was sent, repeated on every later receive."
+          ],
+          "answer": 1,
+          "explanation": "After close, and after earlier values have been received, receives return the zero value without blocking, and the two-value receive reports that the channel is closed. Sending on a closed channel, or closing it again, is what panics.",
+          "source": {
+            "title": "The Go Programming Language Specification (Close)",
+            "url": "https://go.dev/ref/spec"
+          }
+        },
+        {
+          "id": "scr-go-07",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "Consider this function: func find() error { var e *NotFoundError; return e }. Here *NotFoundError implements error. The caller runs err := find(); if err != nil { ... }. Is the branch taken?",
+          "options": [
+            "No, because a nil pointer stored in an interface makes the interface nil.",
+            "No, because the compiler rejects returning a nil pointer as an error value.",
+            "It panics at the return statement because e is a nil pointer.",
+            "Yes: the interface holds a typed nil pointer, so it is not nil."
+          ],
+          "answer": 3,
+          "explanation": "An interface value is nil only when it has no dynamic type. Assigning a nil pointer of a concrete type to an interface gives a non-nil interface whose dynamic type is that pointer type. The fix is to return an untyped nil explicitly on the success path.",
+          "source": {
+            "title": "The Go Programming Language Specification (Interface types)",
+            "url": "https://go.dev/ref/spec"
+          }
+        },
+        {
+          "id": "scr-go-08",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "You are reading a CLI that loops over a list of clusters, starts a goroutine to check each one and prints results. Sometimes the program exits before all results appear. Explain why and how you would fix it.",
+          "modelAnswer": "1) A go statement does not wait for the goroutine, so main can return and end the program first. 2) Use a sync.WaitGroup: wg.Add(1) before each go statement, defer wg.Done() inside the goroutine, wg.Wait() to block until all are done. Pass it by pointer and never copy it. 3) Before Go 1.22, copy the loop variable for each iteration (for example x := x); from Go 1.22 in modules declaring go 1.22 or later, this is unneeded. 4) Send results and errors over a channel. Close it from a separate goroutine that calls wg.Wait(), or buffer the channel, so main can drain it without deadlocking. Sending on a closed channel panics.",
+          "explanation": "The core idea is that starting a goroutine does not wait for it. WaitGroup waits for completion and channels carry results back without shared memory.",
+          "source": {
+            "title": "Go package sync: WaitGroup",
+            "url": "https://pkg.go.dev/sync#WaitGroup"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "scripting-regex-jq-yq",
+      "title": "Regex, jq and yq",
+      "lesson": {
+        "body": "Three tools cover most text wrangling in scripts. The GNU grep manual describes basic regular expressions as the default, where the characters ? + { | ( ) are ordinary and need a backslash to act as operators. The option -E switches to extended regular expressions, -F treats the pattern as a literal string, and -P selects Perl-compatible expressions. Character classes such as [:digit:] must sit inside a bracket expression, written [[:digit:]]. The option -o prints only the matched parts, and -q prints nothing and reports through the exit status: 0 for a match, 1 for no match, 2 for an error, except that with -q a match gives 0 even if an error occurred earlier.\n\nThe jq tool processes JSON with filters. The pipe feeds each output of the left side into the right side, and .[] emits each array element separately. Looking up a missing key gives null. The select filter passes an input through only when its test is true, and map applies a filter to every element. The option -r prints strings without JSON quotes, --arg binds a string variable, --argjson binds parsed JSON such as a number, and -e sets the exit status from the last output (1 for false or null). For regular expressions inside jq, the test filter returns true or false, and jq uses the Oniguruma library.\n\nThe yq tool (the mikefarah project) is a dependency-free Go binary with jq-like syntax for YAML, JSON, XML and other formats. Reading is yq '.a.b' file.yaml. The option -i edits the file in place, and strenv reads an environment variable into the expression. The docs say yq attempts to preserve comments and whitespace but does not handle every scenario. In practice, review the diff after any in-place edit.",
+        "keyPoints": [
+          "In GNU grep, patterns are basic regular expressions by default; use -E for operators like + and |, and -F for literal text.",
+          "With grep -q, the exit status is 0 for a match (even if an error occurred earlier), 1 for no match and 2 for an error.",
+          "The jq option --arg always binds a string; --argjson binds parsed JSON such as a number.",
+          "The jq option -r removes JSON quotes from string output, and -e sets the exit status from the last output.",
+          "The yq option -i edits in place, strenv passes environment values, and comment preservation is best effort."
+        ]
+      },
+      "sources": [
+        {
+          "title": "GNU Grep Manual",
+          "url": "https://www.gnu.org/software/grep/manual/grep.html"
+        },
+        {
+          "title": "jq Manual",
+          "url": "https://jqlang.org/manual/"
+        },
+        {
+          "title": "yq documentation (mikefarah)",
+          "url": "https://mikefarah.gitbook.io/yq"
+        }
+      ],
+      "questions": [
+        {
+          "id": "scr-rx-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Which grep option lets you write alternation with a bare | and groups with plain parentheses?",
+          "options": [
+            "Option -F, which matches each pattern as a literal string",
+            "Option -E, which selects extended regular expressions",
+            "Option -w, which keeps only matches that form whole words",
+            "Option -o, which prints only the matched parts of lines"
+          ],
+          "answer": 1,
+          "explanation": "By default grep reads basic regular expressions, where | ( ) and similar characters are ordinary unless escaped with a backslash. The option -E selects extended regular expressions. The option -F disables regular expressions entirely.",
+          "source": {
+            "title": "GNU Grep Manual",
+            "url": "https://www.gnu.org/software/grep/manual/grep.html"
+          }
+        },
+        {
+          "id": "scr-rx-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A script reads a JSON field with jq and stores the result in a shell variable. Which jq option removes the surrounding double quotes from a string result?",
+          "options": [
+            "Option -c, which prints each result on a single line",
+            "Option -s, which reads all input into one array",
+            "Option -r, which writes strings without JSON quotes",
+            "Option -n, which runs the filter once with null as input"
+          ],
+          "answer": 2,
+          "explanation": "The option --raw-output (-r) writes a string result directly to standard output without JSON quoting. The option -c only changes layout, -s slurps input into an array, and -n skips reading input.",
+          "source": {
+            "title": "jq Manual",
+            "url": "https://jqlang.org/manual/"
+          }
+        },
+        {
+          "id": "scr-rx-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A script runs jq with --arg limit 10 and then uses $limit as a number inside the filter. What does the jq manual say about the bound value?",
+          "options": [
+            "It is always a string, so use --argjson to bind the number 10",
+            "It is a number, because jq infers the type from the digits in the text",
+            "It is a number only when the value is not wrapped in shell quotes",
+            "It is a string, and the only way to get a number is the tonumber filter"
+          ],
+          "answer": 0,
+          "explanation": "The option --arg always binds a string, so --arg foo 123 gives the string 123. The option --argjson parses its value as JSON, so --argjson foo 123 binds the number 123. Converting inside the filter is possible, but it is not the only way.",
+          "source": {
+            "title": "jq Manual",
+            "url": "https://jqlang.org/manual/"
+          }
+        },
+        {
+          "id": "scr-rx-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A CI step runs jq -e '.featureEnabled' config.json, and the field holds false. What exit status does jq return?",
+          "options": [
+            "0, because the filter ran without errors",
+            "2, because jq reports false as a failed test",
+            "4, because no valid result was produced",
+            "1, because the last output was false or null"
+          ],
+          "answer": 3,
+          "explanation": "With -e, jq exits 0 when the last output is neither false nor null, and 1 when it is false or null. Status 4 means no valid result was ever produced, and 2 means a usage or system error.",
+          "source": {
+            "title": "jq Manual",
+            "url": "https://jqlang.org/manual/"
+          }
+        },
+        {
+          "id": "scr-rx-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A script reads .retries from a config file, and the field may be missing. Which jq filter yields 3 when it is missing?",
+          "options": [
+            "The filter .retries or 3, because or supplies a fallback value",
+            "The filter .retries // 3, using the alternative operator",
+            "The filter .retries | default(3), using the default filter",
+            "The filter .retries ?? 3, using the null-coalescing operator"
+          ],
+          "answer": 1,
+          "explanation": "A missing key gives null, and the alternative operator yields its right side when the left side produces only false or null; the manual's own example is .foo // 1. The or operator is a Boolean operator that only produces true or false. The manual documents // for defaults and describes no default filter and no ?? operator.",
+          "source": {
+            "title": "jq Manual",
+            "url": "https://jqlang.org/manual/"
+          }
+        },
+        {
+          "id": "scr-rx-07",
+          "type": "mcq",
+          "level": "senior",
+          "prompt": "A deploy guard runs: if grep -q FORBIDDEN app.conf; then abort; fi. On one host app.conf does not exist. What happens, and what is the safer design?",
+          "options": [
+            "The guard aborts, because grep exits 1 whenever it cannot read the file or find the pattern",
+            "The guard aborts, because an error in the if condition stops the whole script",
+            "The guard passes without aborting, because grep exits 2 and the if acts only on 0; check the file first",
+            "The guard passes without aborting, because grep -q always exits 0 when it prints nothing"
+          ],
+          "answer": 2,
+          "explanation": "The grep exit status is 0 when a line is selected, 1 when none is, and 2 when an error occurs. The manual describes messages about nonexistent files as errors, so a missing file gives a non-zero status, the if condition is false and the abort never runs. A safer guard tests that the file exists, or checks the status explicitly.",
+          "source": {
+            "title": "GNU Grep Manual",
+            "url": "https://www.gnu.org/software/grep/manual/grep.html"
+          }
+        },
+        {
+          "id": "scr-rx-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "A CI job must set an image tag in a Kubernetes YAML file to the value of the environment variable TAG, and the file contains comments the team wants to keep. How do you do it with yq, and what do you check afterwards?",
+          "modelAnswer": "1. Run yq -i with an assignment that uses strenv(TAG), for example yq -i '.spec.image = strenv(TAG)' file.yaml. The docs show strenv reading an environment variable into an in-place update. 2. The docs say yq attempts to preserve comments and whitespace but not in every scenario, so do not assume it. 3. In practice, review the git diff for unintended comment or formatting changes. 4. In practice, read the value back with yq '.spec.image' file.yaml and fail the job if it differs from TAG.",
+          "explanation": "The yq docs show -i for in-place edits and strenv for environment variables, and they state that comment preservation is attempted but not guaranteed. The read-back and diff review are practitioner safeguards, not documented requirements.",
+          "source": {
+            "title": "yq documentation (mikefarah)",
+            "url": "https://mikefarah.gitbook.io/yq"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "scripting-cli-tests",
+      "title": "Small CLIs with tests",
+      "lesson": {
+        "body": "A small command line tool is easier to trust when both its interface and its tests are simple. In Python, argparse builds the interface. The method parse_args reads its arguments from sys.argv by default, but it also accepts a list of strings, which the docs describe as useful for testing at the interactive prompt. When the arguments are invalid, the parser by default prints a message to stderr and exits with status 2. Setting exit_on_error to False, added in Python 3.9, lets code catch the error manually. The type argument converts each value, choices restricts it to a set of allowed values (checked after conversion), add_subparsers creates subcommands, and the action store_true makes a flag default to False. The docs advise against type=bool, because any non-empty string, including the text False, converts to True.\n\nFor shell scripts, and for end to end checks of any CLI, Bats test files contain blocks written as @test 'name' { ... }. Inside a test, run executes a command and stores its exit status in $status, its combined stdout and stderr in $output, and its lines in $lines. The run helper itself returns 0, so assertions can follow. Bats enables set -e in tests, so a failing command fails the test. Use run -N to expect exit status N, and run ! to expect any non-zero status. The functions setup and teardown run around every test, and the run option --separate-stderr puts stderr in its own variable.\n\nIn practice, keep the logic in plain functions, let main take an argument list and return an exit code, and write results to stdout and diagnostics to stderr. Then unit tests stay fast and Bats tests only need to check the contract.",
+        "keyPoints": [
+          "The argparse method parse_args accepts a list of strings, so parser tests need no subprocess.",
+          "By default, invalid arguments make argparse print to stderr and exit with status 2.",
+          "The Python docs advise against type=bool; use action store_true instead.",
+          "In Bats, run captures $status and $output; run -N and run ! assert exit codes.",
+          "Bats runs setup and teardown around each test, and the run option --separate-stderr splits stderr from stdout."
+        ]
+      },
+      "sources": [
+        {
+          "title": "argparse - Parser for command-line options, arguments and subcommands (Python docs)",
+          "url": "https://docs.python.org/3/library/argparse.html"
+        },
+        {
+          "title": "Bats-core: Writing tests",
+          "url": "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "scr-cli-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A Python script uses argparse, and a user passes an invalid argument. By default, what does the parser do?",
+          "options": [
+            "Prints a warning to stdout, ignores the argument and exits with status 0",
+            "Raises a ValueError that ends the program with a traceback and status 1",
+            "Prints the usage and error to stdout and exits with status 1",
+            "Prints an error message to stderr and exits with status 2"
+          ],
+          "answer": 3,
+          "explanation": "The Python docs say that an invalid argument list normally makes parse_args print a message to sys.stderr and exit with status code 2.",
+          "source": {
+            "title": "argparse - Parser for command-line options, arguments and subcommands (Python docs)",
+            "url": "https://docs.python.org/3/library/argparse.html"
+          }
+        },
+        {
+          "id": "scr-cli-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "What does argparse parse_args accept that makes a parser easy to unit test without starting a subprocess?",
+          "options": [
+            "A list of strings to parse instead of the default from sys.argv",
+            "A file descriptor from which it replays a recorded command line",
+            "A dictionary of environment variables that replaces the command line",
+            "A single shell string that it splits using the shell's own quoting rules"
+          ],
+          "answer": 0,
+          "explanation": "The docs say the args parameter is a list of strings to parse and that the default is taken from sys.argv. Passing a list is described as useful for testing.",
+          "source": {
+            "title": "argparse - Parser for command-line options, arguments and subcommands (Python docs)",
+            "url": "https://docs.python.org/3/library/argparse.html"
+          }
+        },
+        {
+          "id": "scr-cli-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A teammate writes add_argument('--verbose', type=bool), and a user runs the tool with --verbose False. What value is stored, and what do the Python docs suggest instead?",
+          "options": [
+            "False, because argparse reads the text False as a boolean; the docs suggest no change",
+            "An error, because bool is not a permitted type; the docs suggest using choices instead",
+            "True, because any non-empty string converts to True; the docs suggest action store_true",
+            "None, because bool cannot convert text; the docs suggest setting default to None"
+          ],
+          "answer": 2,
+          "explanation": "The docs say bool only converts empty strings to False and non-empty strings to True, which is usually not what is wanted. They recommend BooleanOptionalAction or action store_true instead.",
+          "source": {
+            "title": "argparse - Parser for command-line options, arguments and subcommands (Python docs)",
+            "url": "https://docs.python.org/3/library/argparse.html"
+          }
+        },
+        {
+          "id": "scr-cli-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In a Bats test, you must assert that mycli exits with status 3 exactly when the config file is missing. Which line does that?",
+          "options": [
+            "The line run ! mycli --config missing.yaml, which passes on any non-zero exit status",
+            "The line run -3 mycli --config missing.yaml, which fails the test unless the status is 3",
+            "The line run --status=3 mycli --config missing.yaml, which compares the exit status with 3",
+            "The line run mycli --config missing.yaml, because run fails the test on any non-zero status"
+          ],
+          "answer": 1,
+          "explanation": "In Bats, run -N expects exit status N and fails the test otherwise. The form run ! only expects some non-zero status, and plain run always returns 0 so the test continues, with the exit status available in $status.",
+          "source": {
+            "title": "Bats-core: Writing tests",
+            "url": "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+          }
+        },
+        {
+          "id": "scr-cli-05",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "Your Bats suite for a CLI is flaky. Tests share state between runs, and output assertions break whenever the tool prints a warning to stderr. How do you fix it?",
+          "modelAnswer": "1. Put per-test setup in the setup function and cleanup in teardown, because both run around every test, so each test starts from a known state. 2. Call the tool with run and check $status first; use run -N when a specific exit code is part of the contract. 3. Remember that run merges stdout and stderr into $output by default, which is why warnings broke the assertions. 4. Call run with the --separate-stderr option so $output holds only stdout and $stderr holds diagnostics, then assert on each separately. 5. In practice, add one test per documented exit code.",
+          "explanation": "The Bats docs say setup and teardown run before and after each test, run stores combined output in $output, and --separate-stderr splits stderr into $stderr. The one-test-per-exit-code habit is a practitioner suggestion.",
+          "source": {
+            "title": "Bats-core: Writing tests",
+            "url": "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+          }
+        },
+        {
+          "id": "scr-cli-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "You are asked to build an internal Python CLI with deploy and rollback subcommands and an environment argument limited to dev, staging and prod. CI will run it. How do you design the argument handling so it is predictable in CI and cheap to test?",
+          "modelAnswer": "1. Use add_subparsers with required=True and add_parser for deploy and rollback, so a missing subcommand is an error. 2. Restrict the environment with choices, checked after type conversion. 3. Invalid arguments print to stderr and exit with status 2 by default, which CI treats as failure. 4. Unit test by passing lists of strings to parse_args. 5. In practice, make main take an argument list and return an exit code. 6. In practice, trade-off: choices hard-codes the environments, so adding one needs a release, but a prod deploy should fail fast on bad input, so keep the default exit_on_error outside tests.",
+          "explanation": "Each argparse point comes from the Python docs: subparsers with a required parameter, choices checked after type conversion, exit status 2 on invalid arguments, and a list passed to parse_args for testing. The main-returns-exit-code pattern and the fail-fast trade-off are practitioner views.",
+          "source": {
+            "title": "argparse - Parser for command-line options, arguments and subcommands (Python docs)",
+            "url": "https://docs.python.org/3/library/argparse.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}

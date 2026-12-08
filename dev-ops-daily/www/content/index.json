@@ -1,0 +1,21 @@
+{
+  "topics": [
+    "01-linux.json",
+    "02-networking.json",
+    "03-scripting.json",
+    "04-git.json",
+    "05-cicd.json",
+    "06-containers.json",
+    "07-k8s.json",
+    "08-aws.json",
+    "09-iac.json",
+    "10-gitops.json",
+    "11-observability.json",
+    "12-sre.json",
+    "13-devsecops.json",
+    "14-platform.json",
+    "15-ai.json",
+    "16-finops.json",
+    "17-interview.json"
+  ]
+}

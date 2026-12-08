@@ -1,0 +1,555 @@
+{
+  "id": "git",
+  "title": "Git workflows",
+  "tier": "foundations",
+  "subtopics": [
+    {
+      "id": "git-trunk-vs-gitflow",
+      "title": "Trunk-based development vs GitFlow",
+      "lesson": {
+        "body": "Trunk-based development means developers split work into small batches and merge into one shared branch, called trunk, main or mainline, frequently. DORA contrasts it with feature branching, where branches involve several developers and can take days or weeks of work. In trunk-based development the branches are short-lived, typically lasting no more than a few hours.\n\nDORA recommends keeping three or fewer active branches in the repository, merging to trunk at least once a day, and avoiding code freezes and integration phases. It calls trunk-based development a required practice for continuous integration, which pairs it with fast automated tests that run after each commit to trunk. Developers keep the build green by fixing failures immediately or reverting the change.\n\nGitFlow was originated by Vincent Driessen and is documented by Atlassian. It assigns roles to branches. The main branch holds the official release history, and Atlassian suggests tagging every commit on it with a version number. The develop branch is the integration branch. Feature branches start from develop and merge back into it. A release branch forks from develop to start a release cycle, then merges into main and back into develop. A hotfix branch is based on main and merges into both main and develop.\n\nAtlassian now describes GitFlow as a legacy workflow that has lost popularity to trunk-based workflows, and says it can be challenging to use with CI/CD. It still suits release-based projects with scheduled release cycles.",
+        "keyPoints": [
+          "Trunk-based development: small batches merged to trunk at least once a day, per DORA.",
+          "DORA recommends three or fewer active branches and no code freezes.",
+          "GitFlow uses main, develop, feature, release and hotfix branches.",
+          "Only a hotfix branch forks directly from main in GitFlow.",
+          "Atlassian calls GitFlow legacy and harder to use with CI/CD.",
+          "GitFlow still fits release-based projects with scheduled releases."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Trunk-based development (DORA capabilities)",
+          "url": "https://dora.dev/capabilities/trunk-based-development/"
+        },
+        {
+          "title": "Gitflow Workflow (Atlassian Git Tutorial)",
+          "url": "https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow"
+        }
+      ],
+      "questions": [
+        {
+          "id": "git-wf-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "In the GitFlow workflow as Atlassian describes it, which branch does a hotfix branch fork from?",
+          "options": [
+            "The develop branch, because it holds the complete project history",
+            "The main branch, because a hotfix patches the version that is already released",
+            "The latest release branch, because hotfixes ship with the next release",
+            "The newest feature branch, because the defect usually came from that work"
+          ],
+          "answer": 1,
+          "explanation": "Atlassian says a hotfix branch is based on main and is the only branch that should fork directly from main. After the fix it merges into both main and develop (or the current release branch), and main is tagged with an updated version number.",
+          "source": {
+            "title": "Gitflow Workflow (Atlassian Git Tutorial)",
+            "url": "https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow"
+          }
+        },
+        {
+          "id": "git-wf-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "How often does DORA recommend merging branches to trunk in trunk-based development?",
+          "options": [
+            "Once per sprint, after the sprint review approves the batch",
+            "Once per release, after the release branch has been frozen",
+            "At least once a day, though developers may merge several times a day",
+            "Once a week, after a change advisory board approves the merge"
+          ],
+          "answer": 2,
+          "explanation": "DORA recommends merging branches to trunk at least once a day, and developers may merge several times a day. Its measurement goal for the practice is merging at least once per day.",
+          "source": {
+            "title": "Trunk-based development (DORA capabilities)",
+            "url": "https://dora.dev/capabilities/trunk-based-development/"
+          }
+        },
+        {
+          "id": "git-wf-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Atlassian compares GitFlow with trunk-based development. Which trade-off does it name for GitFlow?",
+          "options": [
+            "More long-lived branches and larger commits, which raise the risk of merge conflicts",
+            "Fewer branches overall, which removes the ability to tag releases on the main branch",
+            "No support for hotfixes, because every change must first pass through the develop branch",
+            "Slower hotfixes, because a hotfix must wait for the next scheduled release branch"
+          ],
+          "answer": 0,
+          "explanation": "Atlassian says GitFlow has more long-lived branches and larger commits than trunk-based development, which raises merge and conflict risk. A hotfix branch forks from main and merges back into main and develop, so hotfixes do not wait for a scheduled release. GitFlow does support hotfixes and tagging on main.",
+          "source": {
+            "title": "Gitflow Workflow (Atlassian Git Tutorial)",
+            "url": "https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow"
+          }
+        },
+        {
+          "id": "git-wf-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In GitFlow, a release branch has just been forked from develop. What happens to it next, according to Atlassian?",
+          "options": [
+            "It keeps accepting new feature work until release day, then is rebased onto main without any version tag",
+            "It accepts new features from develop until it is ready, then merges into develop only and is deleted",
+            "It merges into main only, and develop is then rebuilt from the newly tagged commit on the main branch",
+            "It accepts only bug fixes, documentation and release tasks, then merges into main (tagged) and develop"
+          ],
+          "answer": 3,
+          "explanation": "After a release branch forks from develop, only bug fixes, documentation and release tasks go into it. When it is ready, it is merged into main and tagged with a version number, then merged back into develop. Atlassian says it is then deleted.",
+          "source": {
+            "title": "Gitflow Workflow (Atlassian Git Tutorial)",
+            "url": "https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow"
+          }
+        },
+        {
+          "id": "git-wf-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your team of 30 uses long-lived feature branches and a code freeze before each release. Merges are painful and releases are slow. Leadership wants to deploy much more often. How would you move the team toward trunk-based development?",
+          "modelAnswer": "1. Explain the goal using DORA: small batches merged to trunk frequently, with branches lasting hours rather than days or weeks.\n2. Set targets DORA lists: three or fewer active branches, a merge to trunk at least once a day, and no code freezes or integration phases.\n3. Invest in fast automated tests that run after every commit to trunk, so trunk stays releasable.\n4. Agree a rule that whoever breaks the build fixes it immediately or reverts the change.\n5. In practice, hide unfinished work behind feature flags so incomplete features can be merged safely.\n6. Track branch age and merge frequency to show progress.",
+          "explanation": "DORA describes trunk-based development as small batches, short-lived branches, at least one merge per day, three or fewer active branches and no code freezes. It calls it a required practice for continuous integration, backed by fast tests after each commit. The feature flag step is practitioner advice, not stated on that page.",
+          "source": {
+            "title": "Trunk-based development (DORA capabilities)",
+            "url": "https://dora.dev/capabilities/trunk-based-development/"
+          }
+        },
+        {
+          "id": "git-wf-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your team ships a packaged product on a fixed quarterly release schedule and uses GitFlow. A new lead says GitFlow is obsolete and wants pure trunk-based development next week. How do you respond?",
+          "modelAnswer": "1. Acknowledge the lead's point: Atlassian calls GitFlow a legacy workflow that has lost popularity to trunk-based workflows, and says it can be challenging with CI/CD.\n2. Note the nuance: Atlassian also says GitFlow suits release-based projects with scheduled release cycles and can support continuous delivery.\n3. Look at the pain you actually have, such as long-lived branches, large merges and conflict risk.\n4. In practice, propose a staged move: shorten feature branch lifetimes first, then reduce reliance on develop and release branches.\n5. Review the result after a few releases rather than switching in one week.",
+          "explanation": "Atlassian labels GitFlow legacy and harder to use with CI/CD, and recommends trunk-based development for modern continuous development. It also says GitFlow suits release-based projects with scheduled release cycles. A good answer weighs both statements instead of picking a side by reflex.",
+          "source": {
+            "title": "Gitflow Workflow (Atlassian Git Tutorial)",
+            "url": "https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "git-rebase-cherry-pick-bisect",
+      "title": "Rebase, cherry-pick and bisect",
+      "lesson": {
+        "body": "The git rebase command transplants a series of commits onto a different starting point. Git lists the commits on the current branch that are not in the upstream, checks out the upstream, replays each commit in order, and then points the branch at the final commit. The replayed commits are new commits. By default, merge commits are dropped from the todo list so the result is linear, and the --rebase-merges option recreates them. If a conflict occurs, the rebase stops, and you can resolve it and continue, skip the commit or abort. The manual calls rebasing a branch that others have based work on a bad idea, because anyone downstream must manually fix their history.\n\nInteractive mode (git rebase -i) opens a todo list where you can pick, reword, edit, squash, fixup or drop commits, and run commands with exec. The --autosquash option moves commits created with git commit --fixup next to the commits they modify.\n\nThe git cherry-pick command applies the change introduced by one or more existing commits and records a new commit for each. It needs a clean working tree. A merge commit cannot normally be cherry-picked unless you name the mainline parent with -m. The -x option appends the original commit name to the message, which can help when backporting between public branches.\n\nThe git bisect command uses binary search. You mark one bad commit and one good commit, Git checks out a commit in the middle, and each answer halves the remaining range. The git bisect run command automates the test through exit codes: 0 means good, 1 to 127 except 125 means bad, and 125 skips an untestable commit. Run git bisect reset to return to where you started.",
+        "keyPoints": [
+          "Rebase replays commits onto a new base as new commits.",
+          "Avoid rebasing branches that others have based work on.",
+          "Interactive rebase can reword, squash, fixup or drop commits.",
+          "Cherry-pick copies a commit's change as a new commit; -x records the source.",
+          "Bisect binary-searches history for the first bad commit.",
+          "In bisect run, exit code 125 means skip this commit."
+        ]
+      },
+      "sources": [
+        {
+          "title": "git-rebase Documentation",
+          "url": "https://git-scm.com/docs/git-rebase"
+        },
+        {
+          "title": "git-cherry-pick Documentation",
+          "url": "https://git-scm.com/docs/git-cherry-pick"
+        },
+        {
+          "title": "git-bisect Documentation",
+          "url": "https://git-scm.com/docs/git-bisect"
+        }
+      ],
+      "questions": [
+        {
+          "id": "git-rb-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You have the topic branch checked out and run git rebase master. What does Git do?",
+          "options": [
+            "It replays each topic commit on top of master, creating new commits with new hashes",
+            "It merges master into topic and records a single merge commit that has two parents",
+            "It moves the master branch forward to the tip of topic, leaving the topic commits unchanged",
+            "It discards the topic commits and then fast-forwards topic to the current tip of master"
+          ],
+          "answer": 0,
+          "explanation": "The manual says rebase lists the commits on the current branch that are not in the upstream, replays each one on top of the upstream, and then updates the branch. The replayed commits are new, so they get new hashes.",
+          "source": {
+            "title": "git-rebase Documentation",
+            "url": "https://git-scm.com/docs/git-rebase"
+          }
+        },
+        {
+          "id": "git-rb-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In an interactive rebase todo list, you change a line from pick to fixup. What does that do?",
+          "options": [
+            "It folds the commit into the previous one and keeps both messages for you to edit",
+            "It keeps the commit as it is and opens an editor to change only its message",
+            "It removes the commit from the branch, as if its line had been deleted",
+            "It folds the commit into the previous one and discards its own message"
+          ],
+          "answer": 3,
+          "explanation": "The fixup command folds the commit into the previous one and discards its message. The squash command also folds it but keeps both messages for editing. The reword command only changes the message, and drop removes the commit.",
+          "source": {
+            "title": "git-rebase Documentation",
+            "url": "https://git-scm.com/docs/git-rebase"
+          }
+        },
+        {
+          "id": "git-rb-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "You backport a bug fix from main to a maintenance branch with cherry-pick. Which option adds a line naming the original commit to the new commit message?",
+          "options": [
+            "The --no-commit option, which stages the change and writes the source hash into the next commit",
+            "The -x option, which appends a line saying cherry picked from commit, followed by the original hash",
+            "The -m option, which appends the number of the mainline parent to the commit message",
+            "The -s option, which selects a merge strategy and records the strategy name in the message"
+          ],
+          "answer": 1,
+          "explanation": "The -x option appends a cherry picked from commit line to the original message. The manual says it can help when cherry-picking between public branches, such as backporting a fix to a maintenance branch, and that it applies only to cherry-picks without conflicts. The -n option applies changes without committing, and -m selects the mainline parent of a merge commit. The -s option is short for --signoff, which adds a Signed-off-by trailer, and it does not select a merge strategy.",
+          "source": {
+            "title": "git-cherry-pick Documentation",
+            "url": "https://git-scm.com/docs/git-cherry-pick"
+          }
+        },
+        {
+          "id": "git-rb-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A test script run by git bisect run exits with code 125. How does Git treat that commit?",
+          "options": [
+            "As bad, because every non-zero exit code marks the commit as bad",
+            "As good, because the script finished running without crashing or timing out",
+            "As untestable, so Git skips it and moves on to test another commit",
+            "As a fatal error, so Git aborts the whole bisect session immediately"
+          ],
+          "answer": 2,
+          "explanation": "For bisect run, exit code 0 means good and 1 to 127 except 125 means bad. Code 125 tells Git the commit cannot be tested, so it is skipped. Codes outside the 0 to 127 range abort the bisect.",
+          "source": {
+            "title": "git-bisect Documentation",
+            "url": "https://git-scm.com/docs/git-bisect"
+          }
+        },
+        {
+          "id": "git-rb-05",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A teammate rebased a shared feature branch and published the result. Your local branch was built on the old commits, and a merge now shows duplicate commits and conflicts. What do you do, and what is the lasting fix?",
+          "modelAnswer": "1. Understand why: rebasing creates new commits, so your branch still contains the old ones and they appear twice after a merge.\n2. Try the easy case first: if the patch IDs are unchanged, running git rebase on the new upstream from your branch skips commits already present upstream.\n3. If the upstream was changed with conflicts, interactive edits, amend or reset, name the old upstream tip, for example git rebase --onto new-upstream old-upstream-tip, using the reflog (such as upstream@{1}) to find it.\n4. Warn teammates, since the manual says this has a ripple effect on everyone downstream.\n5. Lasting fix: avoid rebasing branches others have based work on.",
+          "explanation": "The git-rebase manual calls rewriting a branch that others have based work on a bad idea, because downstream users must manually fix their history. It describes an easy case, where patch IDs are unchanged, and a hard case that needs --onto with the old upstream tip. It says the real fix is not to rebase the upstream in the first place.",
+          "source": {
+            "title": "git-rebase Documentation",
+            "url": "https://git-scm.com/docs/git-rebase"
+          }
+        },
+        {
+          "id": "git-rb-06",
+          "type": "scenario",
+          "level": "mid",
+          "prompt": "A regression appeared somewhere in the last 500 commits. You have a script that fails when the bug is present, and it sometimes cannot run because older commits do not build. How do you find the offending commit?",
+          "modelAnswer": "1. Start with git bisect start, then mark the current commit bad and a known-good tag or commit as good.\n2. Automate with git bisect run and your script, so Git checks out the midpoint each time and halves the range.\n3. Make the script exit 0 when the bug is absent, a code from 1 to 127 other than 125 when present, and 125 when the commit cannot be built or tested.\n4. Git prints the first bad commit when done. Binary search needs roughly log2 of the number of commits, so 500 commits need roughly nine tests (log2 500 is about 9). For comparison, the manual's example reports roughly 10 steps for 675 revisions.\n5. Run git bisect reset to return to your original branch.",
+          "explanation": "The git-bisect manual describes binary search between a good and a bad commit, automation through bisect run, and the exit code convention where 125 means skip. It notes that git bisect reset returns you to the HEAD from before the session started. Its example reports roughly 10 steps for 675 revisions.",
+          "source": {
+            "title": "git-bisect Documentation",
+            "url": "https://git-scm.com/docs/git-bisect"
+          }
+        },
+        {
+          "id": "git-rb-07",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "You want git bisect to find the commit that introduced a bug. What must you tell Git to start the search?",
+          "options": [
+            "A failing test file plus the name of the author who is suspected of introducing the bug",
+            "One known bad commit and one known good commit, which bound the range Git then searches",
+            "The hash of the first bad commit, which Git then verifies by replaying the history after it",
+            "A list of every commit in the range, each one already marked good or bad in advance"
+          ],
+          "answer": 1,
+          "explanation": "Bisect uses binary search. You mark one commit as bad and one as good, Git checks out a commit midway between them, and each answer you give halves the remaining range until it reports the first bad commit.",
+          "source": {
+            "title": "git-bisect Documentation",
+            "url": "https://git-scm.com/docs/git-bisect"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "git-monorepo-vs-polyrepo",
+      "title": "Monorepo vs polyrepo",
+      "lesson": {
+        "body": "A monorepo is a single repository containing multiple distinct projects with well-defined relationships. A monolith is different: it is one massive application in one repository. A polyrepo layout, by contrast, gives each project or service its own repository.\n\nSoftware Engineering at Google treats the monorepo as one option and says the repository structure matters less than following the One-Version Rule: developers should never have a choice of which version of a component to depend on. The chapter says a monorepo makes that rule easier to follow. The site monorepo.tools adds that a breaking change to a shared library and the fixes in its consumers can land in one pull request, and that shared libraries need no separate repository, CI or publishing.\n\nThe costs are real. The chapter names scaling and performance concerns for a very large repository, and notes that projects with different secrecy, legal, privacy or security requirements are easier to hold in separate repositories. It calls trunk-based development a particularly scalable policy approach, and says a true monorepo is a fine way to go if every project has the same secrecy, legal, privacy and security requirements, or if you can customize and maintain your version control system. Otherwise it suggests aiming for monorepo-like behavior in a different fashion, for example with Git submodules or a virtual monorepo.\n\nThe site monorepo.tools lists local and remote caching and affected detection, which runs only the tasks relevant to a change. Git itself offers sparse checkout, which limits the working tree to a subset of the tracked files, and partial clone, which skips downloading some objects up front and fetches them on demand.\n\nIn practice, a polyrepo gives teams autonomy over tooling and release timing, but a change that spans repositories needs a pull request in each one.",
+        "keyPoints": [
+          "A monorepo holds multiple distinct projects with well-defined relationships. A monolith is one big application.",
+          "The One-Version Rule: developers never choose which version of a component to depend on.",
+          "A monorepo allows a shared library change and its consumer fixes in one pull request.",
+          "Costs: repository scale, differing security or legal requirements per project, and customization and maintenance overhead.",
+          "Caching, affected detection, sparse checkout and partial clone help large monorepos."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Software Engineering at Google, Chapter 16: Version Control and Branch Management",
+          "url": "https://abseil.io/resources/swe-book/html/ch16.html"
+        },
+        {
+          "title": "monorepo.tools",
+          "url": "https://monorepo.tools/"
+        },
+        {
+          "title": "git-sparse-checkout documentation",
+          "url": "https://git-scm.com/docs/git-sparse-checkout"
+        },
+        {
+          "title": "Git partial clone documentation",
+          "url": "https://git-scm.com/docs/partial-clone"
+        }
+      ],
+      "questions": [
+        {
+          "id": "git-mono-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "According to monorepo.tools, what separates a monorepo from a monolith?",
+          "options": [
+            "A monorepo is limited to one programming language and one build tool, while a monolith may mix several languages in its code",
+            "A monorepo keeps the code of a single application in one repository, while a monolith spreads that application across many repositories",
+            "A monorepo holds multiple distinct projects with well-defined relationships, while a monolith is one massive application in a repository",
+            "A monorepo needs a centralized version control system with file-level ownership, while a monolith can use any distributed system"
+          ],
+          "answer": 2,
+          "explanation": "The page defines a monorepo as a single repository containing multiple distinct projects with well-defined relationships, and describes a monolith as one massive application without division into discrete parts. Colocating code alone does not make a monorepo.",
+          "source": {
+            "title": "monorepo.tools",
+            "url": "https://monorepo.tools/"
+          }
+        },
+        {
+          "id": "git-mono-02",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A team changes a shared library in a breaking way and must fix every consumer. According to monorepo.tools, what does a monorepo make possible?",
+          "options": [
+            "The library change and the fixes in every consumer can land together in one pull request",
+            "The library is published to a registry, and each consumer upgrades later in its own separate pull request",
+            "The monorepo rewrites consumer code automatically whenever the shared library changes its API",
+            "The library change is held until every owning team approves it in one combined review session"
+          ],
+          "answer": 0,
+          "explanation": "The page lists atomic changes as an advantage: a breaking change to a shared library and the fixes in its consumers can land in one pull request. It also says shared libraries need no separate repository, CI or publishing.",
+          "source": {
+            "title": "monorepo.tools",
+            "url": "https://monorepo.tools/"
+          }
+        },
+        {
+          "id": "git-mono-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "In Software Engineering at Google, what does the One-Version Rule say?",
+          "options": [
+            "Every project in the organization must release under the same version number at the same time",
+            "Each repository may keep only one long-lived release branch open at any given time",
+            "Each component may have only one team that is allowed to approve changes to its code",
+            "Developers must never have a choice of which version of a component to depend on"
+          ],
+          "answer": 3,
+          "explanation": "The chapter states that developers must never have a choice of what version of a component to depend upon. It says a monorepo makes this easier to follow, though it also says the repository structure matters less than following the rule.",
+          "source": {
+            "title": "Software Engineering at Google, Chapter 16: Version Control and Branch Management",
+            "url": "https://abseil.io/resources/swe-book/html/ch16.html"
+          }
+        },
+        {
+          "id": "git-mono-04",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Cloning a very large repository takes hours because Git downloads all history. Which Git feature skips some objects at clone time and fetches them on demand later?",
+          "options": [
+            "Sparse checkout, which limits the working tree to a subset of the tracked files",
+            "Partial clone, which skips some blobs and trees up front and demand-fetches missing objects from a promisor remote",
+            "Shallow cloning with a depth limit, which keeps only the latest commit and permanently discards all older history",
+            "Submodules, which split the repository into smaller repositories that are cloned one by one on demand"
+          ],
+          "answer": 1,
+          "explanation": "The partial clone documentation says Git avoids downloading unneeded blobs and trees in advance and demand-fetches missing objects later from a promisor remote. The trade-off is that on-demand fetching needs the user to be online and is slow, since objects are fetched one at a time.",
+          "source": {
+            "title": "Git partial clone documentation",
+            "url": "https://git-scm.com/docs/partial-clone"
+          }
+        },
+        {
+          "id": "git-mono-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "According to monorepo.tools, what does affected detection do in a monorepo CI pipeline?",
+          "options": [
+            "It runs every task in every project, then stores the logs so reviewers can see which projects a change touched",
+            "It detects flaky tests, quarantines them, and re-runs only the tests that failed on the previous attempt",
+            "It finds the projects affected by a change and runs only the tasks relevant to those projects, skipping the rest",
+            "It shares computation results across the organization so that no task is ever run twice by any developer"
+          ],
+          "answer": 2,
+          "explanation": "The page describes affected detection as finding the projects affected by a change and running only the relevant tasks. Two other options echo deflaking and remote caching.",
+          "source": {
+            "title": "monorepo.tools",
+            "url": "https://monorepo.tools/"
+          }
+        },
+        {
+          "id": "git-mono-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "Your company has 25 small repositories. A change to a shared library often needs a pull request in a dozen of them. One product also has stricter security and legal requirements than the rest. A director proposes moving everything into one monorepo. What do you say?",
+          "modelAnswer": "First, name the chapter's benefit: a monorepo makes One Version easier to follow. Second, check its condition: a true monorepo is fine if every project has the same secrecy, legal, privacy and security requirements, or you can customize and maintain your version control system. Third, the stricter product breaks that condition, so keep it separate or accept the ongoing customization and maintenance cost. Fourth, the chapter suggests monorepo-like behavior in a different fashion, such as submodules or a virtual monorepo. In practice, a shared library change and its consumer fixes can land in one pull request, so pilot with the repositories that share the library.",
+          "explanation": "The chapter treats the monorepo as one option. It lists the benefit (One Version), the costs (scale, differing requirements, customization and maintenance) and says a true monorepo is fine when all projects share the same requirements, with alternatives otherwise.",
+          "source": {
+            "title": "Software Engineering at Google, Chapter 16: Version Control and Branch Management",
+            "url": "https://abseil.io/resources/swe-book/html/ch16.html"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    },
+    {
+      "id": "git-semver-conventional-commits",
+      "title": "Semantic versioning and conventional commits",
+      "lesson": {
+        "body": "Semantic Versioning, or SemVer, uses the form MAJOR.MINOR.PATCH. Software using it must declare a public API, either in code or in documentation, and the rules refer to changes to that API. PATCH is incremented for backward-compatible bug fixes. MINOR is incremented for new backward-compatible functionality, and also when any public API functionality is marked as deprecated. MAJOR is incremented for backward-incompatible changes. When MINOR increments, PATCH resets to 0, and when MAJOR increments, both MINOR and PATCH reset to 0.\n\nVersions 0.y.z are for initial development: anything may change at any time. Version 1.0.0 defines the public API. Once a version has been released, its contents must not be modified, so any change ships as a new version. A pre-release such as 1.0.0-alpha.1 has lower precedence than the associated normal version. Build metadata after a plus sign is ignored when determining precedence.\n\nConventional Commits is a message convention designed to map onto SemVer. A message starts with a type, an optional scope in parentheses, an optional exclamation mark, then a colon, a space and a description. An optional body and optional footers can follow. The type fix corresponds to a PATCH release and the type feat to a MINOR release. A breaking change of any type corresponds to a MAJOR release. It is marked either by an exclamation mark before the colon or by a footer starting with BREAKING CHANGE in uppercase.\n\nTypes other than feat and fix are allowed, such as docs, chore, ci, refactor and test. They have no implicit SemVer effect unless the commit includes a breaking change. In practice, release tooling can read these messages to choose the next version, so a wrong type gives a wrong version.",
+        "keyPoints": [
+          "SemVer is MAJOR.MINOR.PATCH and applies to a declared public API.",
+          "PATCH for compatible fixes, MINOR for compatible features or deprecation, MAJOR for breaking changes.",
+          "A released version must never be modified. Ship a new version instead.",
+          "Conventional Commits: fix maps to PATCH, feat to MINOR, any breaking change to MAJOR.",
+          "Mark a breaking change with an exclamation mark before the colon or an uppercase BREAKING CHANGE footer."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Semantic Versioning 2.0.0",
+          "url": "https://semver.org/"
+        },
+        {
+          "title": "Conventional Commits 1.0.0",
+          "url": "https://www.conventionalcommits.org/en/v1.0.0/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "git-ver-01",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "A library is at version 2.4.1 and the next release contains only a backward-compatible bug fix. What is the next version under SemVer?",
+          "options": [
+            "2.5.0, because every release must increment the MINOR number",
+            "2.4.2, because backward-compatible bug fixes increment only PATCH",
+            "3.0.0, because any change to released code needs a new MAJOR number",
+            "2.4.1-fix.1, because bug fixes must be published as pre-release versions"
+          ],
+          "answer": 1,
+          "explanation": "SemVer increments PATCH for backward-compatible bug fixes. MINOR is for new backward-compatible functionality or deprecation, and MAJOR is for backward-incompatible changes.",
+          "source": {
+            "title": "Semantic Versioning 2.0.0",
+            "url": "https://semver.org/"
+          }
+        },
+        {
+          "id": "git-ver-02",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "A library at 2.4.1 marks a public function as deprecated, with no removal yet and no behavior change. Under SemVer, which increment applies?",
+          "options": [
+            "No new version is needed, because behavior has not changed and nothing was removed",
+            "PATCH, because nothing new is added and nothing breaks for existing callers",
+            "MAJOR, because deprecation announces a future incompatibility to every consumer",
+            "MINOR, because marking public API functionality as deprecated requires it"
+          ],
+          "answer": 3,
+          "explanation": "SemVer requires a MINOR increment when any public API functionality is marked as deprecated. The FAQ adds that the functionality should be removed only in a later MAJOR release, after at least one minor release carried the deprecation.",
+          "source": {
+            "title": "Semantic Versioning 2.0.0",
+            "url": "https://semver.org/"
+          }
+        },
+        {
+          "id": "git-ver-03",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Which commit message signals a breaking change under Conventional Commits?",
+          "options": [
+            "A message reading feat(api)!: remove the legacy v1 endpoints and the old token flow",
+            "A message reading feat(api): remove the legacy v1 endpoints (breaking)",
+            "A message reading breaking: remove the legacy v1 endpoints from the api",
+            "A message reading feat(api): remove the legacy v1 endpoints, with a footer Breaking change: v1 is removed"
+          ],
+          "answer": 0,
+          "explanation": "A breaking change is marked by an exclamation mark immediately before the colon, or by a footer with BREAKING CHANGE in uppercase. The lowercase footer fails because BREAKING CHANGE is the one token that must be uppercase, and a word in the description or an invented type carries no meaning in the spec.",
+          "source": {
+            "title": "Conventional Commits 1.0.0",
+            "url": "https://www.conventionalcommits.org/en/v1.0.0/"
+          }
+        },
+        {
+          "id": "git-ver-04",
+          "type": "mcq",
+          "level": "junior",
+          "prompt": "Under Conventional Commits, which commit type corresponds to a MINOR release in SemVer?",
+          "options": [
+            "The type fix, which patches a bug",
+            "The type refactor, which restructures code",
+            "The type feat, which adds a feature",
+            "The type docs, which changes documentation"
+          ],
+          "answer": 2,
+          "explanation": "The spec maps feat to MINOR and fix to PATCH. Other types such as docs or refactor have no implicit SemVer effect unless the commit includes a breaking change.",
+          "source": {
+            "title": "Conventional Commits 1.0.0",
+            "url": "https://www.conventionalcommits.org/en/v1.0.0/"
+          }
+        },
+        {
+          "id": "git-ver-05",
+          "type": "mcq",
+          "level": "mid",
+          "prompt": "Which statement about SemVer precedence is correct?",
+          "options": [
+            "Version 1.0.0-rc.1 ranks higher than 1.0.0, because it carries more fields",
+            "Version 1.0.0-rc.1 ranks lower than 1.0.0, and build metadata is ignored in comparisons",
+            "Version 1.0.0+build.2 ranks higher than 1.0.0+build.1, because build metadata is compared left to right",
+            "Version 1.0.0-rc.1 may be modified after release, while a normal version such as 1.0.0 may not"
+          ],
+          "answer": 1,
+          "explanation": "A pre-release ranks lower than the associated normal version, and build metadata is ignored when determining precedence, so versions that differ only in build metadata have equal precedence. Released contents of any version must not be modified.",
+          "source": {
+            "title": "Semantic Versioning 2.0.0",
+            "url": "https://semver.org/"
+          }
+        },
+        {
+          "id": "git-ver-06",
+          "type": "scenario",
+          "level": "senior",
+          "prompt": "A developer merges a commit typed fix that renames a parameter in a public function, so existing callers break. Your release tooling reads Conventional Commits types. What goes wrong, and how do you handle it?",
+          "modelAnswer": "First, the type fix maps to a PATCH release, but a breaking change of any type maps to MAJOR, so the tooling will pick too small a version. Second, if the commit is not merged or released yet, rewrite the message to mark it breaking, with an exclamation mark before the colon or an uppercase BREAKING CHANGE footer. The spec suggests an interactive rebase, and in a squash workflow maintainers can rewrite the message at merge. Third, if it is already released, the spec says cleanup depends on your tools and process. In practice, publish a corrected release and tell consumers.",
+          "explanation": "The spec maps fix to PATCH and any breaking change to MAJOR, offers two ways to mark breaking changes, and says a wrong type is best fixed before merging or releasing, with interactive rebase. Squash workflows let maintainers rewrite messages when merging.",
+          "source": {
+            "title": "Conventional Commits 1.0.0",
+            "url": "https://www.conventionalcommits.org/en/v1.0.0/"
+          }
+        }
+      ],
+      "verified": {
+        "by": "fact-checker",
+        "date": "2026-12-07"
+      }
+    }
+  ]
+}

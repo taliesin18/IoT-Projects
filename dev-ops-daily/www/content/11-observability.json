@@ -1,0 +1,32 @@
+{
+  "id": "observability",
+  "title": "Observability",
+  "tier": "advanced",
+  "status": "draft",
+  "subtopics": [
+    {
+      "id": "observability-metrics-logs-and-traces",
+      "title": "Metrics, logs and traces"
+    },
+    {
+      "id": "observability-prometheus-promql-and-grafana",
+      "title": "Prometheus, PromQL and Grafana"
+    },
+    {
+      "id": "observability-loki-and-elk",
+      "title": "Loki and ELK"
+    },
+    {
+      "id": "observability-opentelemetry",
+      "title": "OpenTelemetry"
+    },
+    {
+      "id": "observability-golden-signals-red-and-use",
+      "title": "Golden signals, RED and USE"
+    },
+    {
+      "id": "observability-alert-design-and-fatigue",
+      "title": "Alert design and fatigue"
+    }
+  ]
+}

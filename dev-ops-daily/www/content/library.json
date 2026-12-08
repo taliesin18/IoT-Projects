@@ -1,0 +1,260 @@
+{
+  "resources": [
+    {
+      "id": "srebook",
+      "kind": "Free book · Google",
+      "title": "Site Reliability Engineering + The SRE Workbook",
+      "desc": "The source for SLOs, error budgets, toil and postmortems. Read free online.",
+      "url": "https://sre.google/books/",
+      "topics": [
+        "observability",
+        "sre"
+      ]
+    },
+    {
+      "id": "srework",
+      "kind": "Free book · Google",
+      "title": "Building Secure and Reliable Systems",
+      "desc": "Security and reliability as one discipline; also free at the same page.",
+      "url": "https://sre.google/books/",
+      "topics": [
+        "sre"
+      ]
+    },
+    {
+      "id": "dora",
+      "kind": "Report · DORA / Google Cloud",
+      "title": "2025 State of AI-assisted Software Development",
+      "desc": "Nearly 5,000 practitioners surveyed; finds AI amplifies whatever strengths or weaknesses a team already has.",
+      "url": "https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf",
+      "topics": [
+        "cicd",
+        "ai"
+      ]
+    },
+    {
+      "id": "cncfsec",
+      "kind": "Whitepaper · CNCF",
+      "title": "Cloud Native Security Whitepaper v2",
+      "desc": "Security across develop, distribute, deploy and runtime phases.",
+      "url": "https://tag-security.cncf.io/community/resources/security-whitepaper/",
+      "topics": [
+        "devsecops"
+      ]
+    },
+    {
+      "id": "shiftdown",
+      "kind": "Paper · CNCF",
+      "title": "Kubernetes Shift Down Security",
+      "desc": "How platform teams move security into the platform with policy as code.",
+      "url": "https://www.cncf.io/blog/2025/02/25/announcing-the-kubernetes-shift-down-security-paper/",
+      "topics": [
+        "devsecops"
+      ]
+    },
+    {
+      "id": "cncfplat",
+      "kind": "Whitepaper · CNCF",
+      "title": "CNCF Platforms Whitepaper",
+      "desc": "What an internal platform is, its capabilities and how to measure it.",
+      "url": "https://tag-app-delivery.cncf.io/whitepapers/platforms/",
+      "topics": [
+        "platform"
+      ]
+    },
+    {
+      "id": "twelve",
+      "kind": "Methodology",
+      "title": "The Twelve-Factor App",
+      "desc": "Short, classic guide to building apps that deploy cleanly.",
+      "url": "https://12factor.net/",
+      "topics": [
+        "containers"
+      ]
+    },
+    {
+      "id": "wellarch",
+      "kind": "Framework · AWS",
+      "title": "AWS Well-Architected Framework",
+      "desc": "Six pillars: operational excellence, security, reliability, performance, cost, sustainability.",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html",
+      "topics": [
+        "aws"
+      ]
+    },
+    {
+      "id": "slsa",
+      "kind": "Standard · OpenSSF",
+      "title": "SLSA: Supply-chain Levels for Software Artifacts",
+      "desc": "Levels for build provenance and tamper resistance.",
+      "url": "https://slsa.dev/",
+      "topics": [
+        "devsecops"
+      ]
+    },
+    {
+      "id": "ssdf",
+      "kind": "Standard · NIST",
+      "title": "Secure Software Development Framework (SP 800-218)",
+      "desc": "Government baseline for secure SDLC practices.",
+      "url": "https://csrc.nist.gov/projects/ssdf",
+      "topics": [
+        "devsecops"
+      ]
+    },
+    {
+      "id": "opengitops",
+      "kind": "Principles · CNCF",
+      "title": "OpenGitOps principles",
+      "desc": "The four principles: declarative, versioned, pulled automatically, continuously reconciled.",
+      "url": "https://opengitops.dev/",
+      "topics": [
+        "gitops"
+      ]
+    },
+    {
+      "id": "otel",
+      "kind": "Docs",
+      "title": "OpenTelemetry documentation",
+      "desc": "Concepts and getting-started guides for traces, metrics and logs.",
+      "url": "https://opentelemetry.io/docs/",
+      "topics": [
+        "observability"
+      ]
+    },
+    {
+      "id": "roadmap",
+      "kind": "Roadmap",
+      "title": "roadmap.sh DevOps roadmap",
+      "desc": "Community roadmap with a beginner version and project ideas.",
+      "url": "https://roadmap.sh/devops",
+      "topics": [
+        "networking",
+        "scripting"
+      ]
+    },
+    {
+      "id": "linuxjourney",
+      "kind": "Free course",
+      "title": "Linux Journey",
+      "desc": "Bite-size Linux lessons that read well on a phone.",
+      "url": "https://linuxjourney.com/",
+      "topics": [
+        "linux"
+      ]
+    },
+    {
+      "id": "progit",
+      "kind": "Free book",
+      "title": "Pro Git",
+      "desc": "The full Git book, free online.",
+      "url": "https://git-scm.com/book/en/v2",
+      "topics": [
+        "git"
+      ]
+    },
+    {
+      "id": "dockerdocs",
+      "kind": "Docs",
+      "title": "Docker docs: get started",
+      "desc": "Official tutorial plus Dockerfile best practices.",
+      "url": "https://docs.docker.com/get-started/",
+      "topics": [
+        "containers"
+      ]
+    },
+    {
+      "id": "gha",
+      "kind": "Docs",
+      "title": "GitHub Actions documentation",
+      "desc": "Workflows, runners and secrets; free minutes for public repos.",
+      "url": "https://docs.github.com/en/actions",
+      "topics": [
+        "cicd"
+      ]
+    },
+    {
+      "id": "tfdocs",
+      "kind": "Tutorials",
+      "title": "Terraform tutorials",
+      "desc": "Free hands-on tutorials per cloud provider.",
+      "url": "https://developer.hashicorp.com/terraform/tutorials",
+      "topics": [
+        "iac"
+      ]
+    },
+    {
+      "id": "k8sdocs",
+      "kind": "Docs",
+      "title": "Kubernetes documentation and tutorials",
+      "desc": "Official concepts and interactive basics.",
+      "url": "https://kubernetes.io/docs/tutorials/",
+      "topics": [
+        "k8s"
+      ]
+    },
+    {
+      "id": "backstage",
+      "kind": "Docs",
+      "title": "Backstage documentation",
+      "desc": "The open-source developer portal behind many IDPs.",
+      "url": "https://backstage.io/docs/overview/what-is-backstage",
+      "topics": [
+        "platform"
+      ]
+    },
+    {
+      "id": "finops",
+      "kind": "Framework",
+      "title": "FinOps Framework",
+      "desc": "Principles, phases and capabilities of cloud financial management.",
+      "url": "https://www.finops.org/framework/",
+      "topics": [
+        "finops"
+      ]
+    },
+    {
+      "id": "killercoda",
+      "kind": "Free labs",
+      "title": "Killercoda",
+      "desc": "Free browser-based Linux and Kubernetes playgrounds. Best on a laptop or tablet.",
+      "url": "https://killercoda.com/",
+      "topics": [
+        "linux",
+        "k8s"
+      ]
+    }
+  ],
+  "trends": [
+    {
+      "title": "Platform engineering",
+      "text": "Platform teams build golden paths and self-service portals so developers can ship without tickets. Learn: Backstage, templates, platform-as-product.",
+      "topicId": "platform"
+    },
+    {
+      "title": "Agentic AI across delivery",
+      "text": "AI agents now help write code, review PRs and handle ops tasks. Narrow, task-specific agents with guardrails are what works. Learn: DORA 2025, safe automation.",
+      "topicId": "ai"
+    },
+    {
+      "title": "OpenTelemetry as the default",
+      "text": "Major clouds and languages support it natively, so one instrumentation works with any backend.",
+      "topicId": "observability"
+    },
+    {
+      "title": "Software supply chain security",
+      "text": "SBOMs, signed images and SLSA provenance are moving from nice-to-have to required.",
+      "topicId": "devsecops"
+    },
+    {
+      "title": "GitOps everywhere",
+      "text": "If it isn't in Git, it doesn't deploy. Argo CD and Flux are standard in Kubernetes shops.",
+      "topicId": "gitops"
+    },
+    {
+      "title": "FinOps and cost-aware design",
+      "text": "Teams are expected to know the cost of what they run and design for it.",
+      "topicId": "finops"
+    }
+  ]
+}
